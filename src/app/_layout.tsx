@@ -1,18 +1,15 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+// Корневой layout: «рамка» вокруг всех экранов приложения.
+// Stack — навигация стопкой экранов (как карточки, одна поверх другой).
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <>
+      {/* Светлые значки в строке состояния (часы, батарея) — на синем фоне */}
+      <StatusBar style="light" />
+      {/* headerShown: false — прячем стандартную шапку с названием экрана */}
+      <Stack screenOptions={{ headerShown: false }} />
+    </>
   );
 }

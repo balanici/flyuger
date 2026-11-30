@@ -1,98 +1,98 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+// Главный экран. Пока данные выдуманные — на этапе 2 подставим настоящие из Open-Meteo.
+export default function Index() {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    // SafeAreaView — отступы, чтобы контент не залез под строку состояния и вырез камеры
+    <SafeAreaView style={styles.screen}>
+      {/* Верх: город */}
+      <Text style={styles.city}>Москва</Text>
+
+      {/* Центр: иконка, температура, описание */}
+      <View style={styles.main}>
+        <Text style={styles.icon}>☁️</Text>
+        <Text style={styles.temperature}>−6°</Text>
+        <Text style={styles.description}>Облачно</Text>
+        <Text style={styles.feelsLike}>Ощущается как −11°</Text>
+      </View>
+
+      {/* Низ: три показателя в ряд */}
+      <View style={styles.details}>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailValue}>3 м/с</Text>
+          <Text style={styles.detailLabel}>Ветер</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailValue}>778 мм</Text>
+          <Text style={styles.detailLabel}>Давление</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailValue}>80%</Text>
+          <Text style={styles.detailLabel}>Влажность</Text>
+        </View>
+      </View>
+    </SafeAreaView>
   );
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
-
+// Стили похожи на CSS, но: имена в camelCase, числа без "px",
+// и flexbox включён везде по умолчанию (направление — сверху вниз).
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+  screen: {
+    flex: 1, // занять весь экран
+    backgroundColor: "#3B82C4",
+    paddingHorizontal: 24,
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+  city: {
+    marginTop: 24,
+    fontSize: 28,
+    fontWeight: "600",
+    color: "white",
+    textAlign: "center",
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  main: {
+    flex: 1, // забирает всё свободное место между городом и показателями
+    alignItems: "center", // по горизонтали — по центру
+    justifyContent: "center", // по вертикали — по центру
   },
-  title: {
-    textAlign: 'center',
+  icon: {
+    fontSize: 80,
   },
-  code: {
-    textTransform: 'uppercase',
+  temperature: {
+    fontSize: 96,
+    fontWeight: "200",
+    color: "white",
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  description: {
+    fontSize: 24,
+    color: "white",
+  },
+  feelsLike: {
+    marginTop: 4,
+    fontSize: 16,
+    color: "rgba(255, 255, 255, 0.75)",
+  },
+  details: {
+    flexDirection: "row", // дети в ряд, а не столбиком
+    justifyContent: "space-between",
+    marginBottom: 32,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: "rgba(255, 255, 255, 0.15)", // полупрозрачная «карточка»
+  },
+  detailItem: {
+    flex: 1, // три элемента делят ширину поровну
+    alignItems: "center",
+  },
+  detailValue: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "white",
+  },
+  detailLabel: {
+    marginTop: 4,
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.75)",
   },
 });
