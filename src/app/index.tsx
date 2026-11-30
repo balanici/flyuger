@@ -8,6 +8,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+// Импорт из нашего модуля. ".." — подняться на папку выше (из app/ в src/)
+import { getWeatherInfo } from "../utils/weatherCodes";
+
 // Пока город захардкожен. На этапе 6 сделаем поиск, на этапе 8 — геолокацию.
 // const CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
 const CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
@@ -18,7 +21,8 @@ type CurrentWeather = {
   temperature_2m: number; // температура, °C
   apparent_temperature: number; // «ощущается как», °C
   relative_humidity_2m: number; // влажность, %
-  weather_code: number; // код погоды WMO (расшифруем на этапе 3)
+  weather_code: number; // код погоды WMO (расшифровка — в utils/weatherCodes.ts)
+  is_day: number; // 1 — день, 0 — ночь
   wind_speed_10m: number; // скорость ветра, м/с
   pressure_msl: number; // давление на уровне моря, гПа
 };
@@ -36,7 +40,7 @@ async function fetchCurrentWeather(
     latitude: String(latitude),
     longitude: String(longitude),
     current:
-      "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl",
+      "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,pressure_msl",
     wind_speed_unit: "ms", // по умолчанию км/ч, нам привычнее м/с
     timezone: "auto",
   });
@@ -113,18 +117,19 @@ export default function Index() {
     );
   }
 
-  // Данные есть — показываем
+  // Данные есть — расшифровываем код погоды и показываем
+  const info = getWeatherInfo(weather.weather_code, weather.is_day === 1);
+
   return (
     <SafeAreaView style={styles.screen}>
       <Text style={styles.city}>{CITY.name}</Text>
 
       <View style={styles.main}>
-        <Text style={styles.icon}>☁️</Text>
+        <Text style={styles.icon}>{info.icon}</Text>
         <Text style={styles.temperature}>
           {formatTemperature(weather.temperature_2m)}
         </Text>
-        {/* Пока показываем «сырой» код — превратим его в текст на этапе 3 */}
-        <Text style={styles.description}>Код погоды: {weather.weather_code}</Text>
+        <Text style={styles.description}>{info.text}</Text>
         <Text style={styles.feelsLike}>
           Ощущается как {formatTemperature(weather.apparent_temperature)}
         </Text>
