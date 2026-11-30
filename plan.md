@@ -29,11 +29,17 @@ Expo выбран потому, что с ним проще всего нача�
 
 ## Этап 0. Подготовка окружения
 
-- [ ] Проверить Node.js / npm (уже есть: Node 24, npm 11)
-- [ ] Создать проект: `npx create-expo-app@latest`
-- [ ] Установить **Expo Go** на телефон (Google Play)
-- [ ] Запустить `npx expo start`, отсканировать QR-код — увидеть стартовый экран на телефоне
-- [ ] Разобрать структуру проекта: `app/`, `package.json`, `app.json`
+- [x] Проверить Node.js / npm (уже есть: Node 24, npm 11)
+- [x] Создать проект: `npx create-expo-app@latest`
+- [x] Установить **Expo Go** на телефон (Google Play)
+- [x] Запустить `npx expo start`, отсканировать QR-код — увидеть стартовый экран на телефоне
+- [x] Разобрать структуру проекта: `app/`, `package.json`, `app.json`
+
+**Заметки:**
+- Проект: Expo SDK 58, React Native 0.88, TypeScript, экраны в `src/app/`
+- Брандмауэр `ufw` включён → нужен `sudo ufw allow 8081/tcp`
+- Гостевой Wi-Fi изолирует клиентов → телефон не видит компьютер. Решение: основная сеть Wi-Fi или `npx expo start --tunnel`
+- Docker создаёт много сетевых адресов; если QR ведёт на `172.x`, запускать с `REACT_NATIVE_PACKAGER_HOSTNAME=192.168.0.226`
 
 **Чему учимся:** что такое Expo, как работает dev-сервер и hot reload.
 
