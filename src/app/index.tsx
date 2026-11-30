@@ -1,34 +1,152 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Главный экран. Пока данные выдуманные — на этапе 2 подставим настоящие из Open-Meteo.
-export default function Index() {
-  return (
-    // SafeAreaView — отступы, чтобы контент не залез под строку состояния и вырез камеры
-    <SafeAreaView style={styles.screen}>
-      {/* Верх: город */}
-      <Text style={styles.city}>Москва</Text>
+// Пока город захардкожен. На этапе 6 сделаем поиск, на этапе 8 — геолокацию.
+// const CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
+const CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
 
-      {/* Центр: иконка, температура, описание */}
+// Описываем форму ответа Open-Meteo, чтобы TypeScript подсказывал поля и ловил опечатки.
+// Здесь только те поля, которые мы запрашиваем.
+type CurrentWeather = {
+  temperature_2m: number; // температура, °C
+  apparent_temperature: number; // «ощущается как», °C
+  relative_humidity_2m: number; // влажность, %
+  weather_code: number; // код погоды WMO (расшифруем на этапе 3)
+  wind_speed_10m: number; // скорость ветра, м/с
+  pressure_msl: number; // давление на уровне моря, гПа
+};
+
+type ForecastResponse = {
+  current: CurrentWeather;
+};
+
+// Загрузка текущей погоды. async-функция возвращает Promise — «обещание» результата в будущем.
+async function fetchCurrentWeather(
+  latitude: number,
+  longitude: number,
+): Promise<CurrentWeather> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    current:
+      "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl",
+    wind_speed_unit: "ms", // по умолчанию км/ч, нам привычнее м/с
+    timezone: "auto",
+  });
+
+  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  // fetch не считает ошибкой ответы 4xx/5xx — проверяем сами
+  if (!response.ok) {
+    throw new Error(`Сервер ответил ${response.status}`);
+  }
+  const data: ForecastResponse = await response.json();
+  return data.current;
+}
+
+// гПа → мм рт. ст. (привычные в России единицы)
+function hPaToMmHg(hPa: number): number {
+  return Math.round(hPa * 0.750062);
+}
+
+// Округляем и ставим настоящий знак минуса «−» вместо дефиса «-»
+function formatTemperature(value: number): string {
+  const rounded = Math.round(value);
+  return rounded < 0 ? `−${Math.abs(rounded)}°` : `${rounded}°`;
+}
+
+export default function Index() {
+  // useState — «память» компонента. При изменении состояния экран перерисовывается.
+  const [weather, setWeather] = useState<CurrentWeather | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Запрос и сохранение результата. setState вызывается только в .then/.catch/.finally —
+  // то есть уже после ответа сервера, а не сразу.
+  function loadWeather() {
+    fetchCurrentWeather(CITY.latitude, CITY.longitude)
+      .then((data) => {
+        setWeather(data);
+        setError(null);
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false));
+  }
+
+  // useEffect с пустым массивом [] — выполнить один раз, когда экран появился
+  useEffect(() => {
+    loadWeather();
+  }, []);
+
+  // Кнопка «Повторить»: снова показать крутилку и загрузить заново
+  function retry() {
+    setLoading(true);
+    setError(null);
+    loadWeather();
+  }
+
+  // Пока грузим — крутилка
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.centered]}>
+        <ActivityIndicator size="large" color="white" />
+      </SafeAreaView>
+    );
+  }
+
+  // Ошибка (нет интернета, сервер недоступен) — сообщение и кнопка «Повторить»
+  if (error || !weather) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.centered]}>
+        <Text style={styles.description}>Не удалось загрузить погоду</Text>
+        <Text style={styles.feelsLike}>{error}</Text>
+        <Pressable style={styles.retryButton} onPress={retry}>
+          <Text style={styles.retryText}>Повторить</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  // Данные есть — показываем
+  return (
+    <SafeAreaView style={styles.screen}>
+      <Text style={styles.city}>{CITY.name}</Text>
+
       <View style={styles.main}>
         <Text style={styles.icon}>☁️</Text>
-        <Text style={styles.temperature}>−6°</Text>
-        <Text style={styles.description}>Облачно</Text>
-        <Text style={styles.feelsLike}>Ощущается как −11°</Text>
+        <Text style={styles.temperature}>
+          {formatTemperature(weather.temperature_2m)}
+        </Text>
+        {/* Пока показываем «сырой» код — превратим его в текст на этапе 3 */}
+        <Text style={styles.description}>Код погоды: {weather.weather_code}</Text>
+        <Text style={styles.feelsLike}>
+          Ощущается как {formatTemperature(weather.apparent_temperature)}
+        </Text>
       </View>
 
-      {/* Низ: три показателя в ряд */}
       <View style={styles.details}>
         <View style={styles.detailItem}>
-          <Text style={styles.detailValue}>3 м/с</Text>
+          <Text style={styles.detailValue}>
+            {Math.round(weather.wind_speed_10m)} м/с
+          </Text>
           <Text style={styles.detailLabel}>Ветер</Text>
         </View>
         <View style={styles.detailItem}>
-          <Text style={styles.detailValue}>778 мм</Text>
+          <Text style={styles.detailValue}>
+            {hPaToMmHg(weather.pressure_msl)} мм
+          </Text>
           <Text style={styles.detailLabel}>Давление</Text>
         </View>
         <View style={styles.detailItem}>
-          <Text style={styles.detailValue}>80%</Text>
+          <Text style={styles.detailValue}>
+            {weather.relative_humidity_2m}%
+          </Text>
           <Text style={styles.detailLabel}>Влажность</Text>
         </View>
       </View>
@@ -36,13 +154,15 @@ export default function Index() {
   );
 }
 
-// Стили похожи на CSS, но: имена в camelCase, числа без "px",
-// и flexbox включён везде по умолчанию (направление — сверху вниз).
 const styles = StyleSheet.create({
   screen: {
-    flex: 1, // занять весь экран
+    flex: 1,
     backgroundColor: "#3B82C4",
     paddingHorizontal: 24,
+  },
+  centered: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   city: {
     marginTop: 24,
@@ -52,9 +172,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   main: {
-    flex: 1, // забирает всё свободное место между городом и показателями
-    alignItems: "center", // по горизонтали — по центру
-    justifyContent: "center", // по вертикали — по центру
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   icon: {
     fontSize: 80,
@@ -67,22 +187,24 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 24,
     color: "white",
+    textAlign: "center",
   },
   feelsLike: {
     marginTop: 4,
     fontSize: 16,
     color: "rgba(255, 255, 255, 0.75)",
+    textAlign: "center",
   },
   details: {
-    flexDirection: "row", // дети в ряд, а не столбиком
+    flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 32,
     padding: 16,
     borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.15)", // полупрозрачная «карточка»
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
   },
   detailItem: {
-    flex: 1, // три элемента делят ширину поровну
+    flex: 1,
     alignItems: "center",
   },
   detailValue: {
@@ -94,5 +216,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 13,
     color: "rgba(255, 255, 255, 0.75)",
+  },
+  retryButton: {
+    marginTop: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 24,
+    backgroundColor: "white",
+  },
+  retryText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#3B82C4",
   },
 });

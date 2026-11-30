@@ -53,10 +53,10 @@ Expo выбран потому, что с ним проще всего нача�
 
 ## Этап 2. Первый запрос к Open-Meteo
 
-- [ ] Захардкодить координаты одного города
-- [ ] Сделать `fetch` к `api.open-meteo.com/v1/forecast` с `current=temperature_2m,weather_code,wind_speed_10m`
-- [ ] Показать настоящую текущую температуру
-- [ ] Состояния загрузки и ошибки (`ActivityIndicator`, сообщение об ошибке)
+- [x] Захардкодить координаты одного города
+- [x] Сделать `fetch` к `api.open-meteo.com/v1/forecast` с `current=temperature_2m,weather_code,wind_speed_10m`
+- [x] Показать настоящую текущую температуру
+- [x] Состояния загрузки и ошибки (`ActivityIndicator`, сообщение об ошибке)
 
 **Чему учимся:** `useState`, `useEffect`, асинхронные запросы, типизация ответа в TypeScript.
 
