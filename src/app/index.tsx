@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -22,6 +23,7 @@ import {
   formatTemperature,
   hPaToMmHg,
 } from "../utils/format";
+import { DEFAULT_BACKGROUND, getBackgroundColor } from "../utils/theme";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
 // Fallback city when geolocation is unavailable
@@ -174,6 +176,7 @@ export default function Index() {
   const forecast = result.forecast;
   const weather = forecast.current;
   const info = getWeatherInfo(weather.weather_code, weather.is_day === 1);
+  const backgroundColor = getBackgroundColor(weather.weather_code, weather.is_day === 1);
 
   // Top part of the screen: city, current weather, details.
   // It is plain JSX stored in a variable; we pass it to FlatList as the header.
@@ -246,7 +249,8 @@ export default function Index() {
   // FlatList is a scrollable list. The whole screen scrolls now:
   // the header with current weather on top, daily rows below.
   return (
-    <SafeAreaView style={styles.screen}>
+    // An array of styles is merged left to right: the dynamic color overrides the default one
+    <SafeAreaView style={[styles.screen, { backgroundColor }]}>
       <FlatList
         data={forecast.daily} // data array
         keyExtractor={(day) => day.date} // unique key for each row
@@ -260,6 +264,12 @@ export default function Index() {
           />
         )}
         ListHeaderComponent={header}
+        // Below the list: data source. Open-Meteo's free license (CC BY 4.0) requires it.
+        ListFooterComponent={
+          <Pressable onPress={() => Linking.openURL("https://open-meteo.com/")}>
+            <Text style={styles.attribution}>Данные о погоде: Open-Meteo.com</Text>
+          </Pressable>
+        }
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         // Pull-to-refresh: drag the list down to reload
@@ -274,7 +284,7 @@ export default function Index() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#3B82C4",
+    backgroundColor: DEFAULT_BACKGROUND,
   },
   centered: {
     alignItems: "center",
@@ -362,6 +372,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24, // and restore the padding at the start and end of the list
     gap: 8, // spacing between cards
   },
+  attribution: {
+    marginTop: 24,
+    fontSize: 12,
+    color: "rgba(255, 255, 255, 0.6)",
+    textAlign: "center",
+    textDecorationLine: "underline",
+  },
   retryButton: {
     marginTop: 24,
     paddingVertical: 12,
@@ -372,6 +389,6 @@ const styles = StyleSheet.create({
   retryText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#3B82C4",
+    color: DEFAULT_BACKGROUND,
   },
 });

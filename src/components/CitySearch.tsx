@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { City, searchCities } from "../api/geocoding";
 import { Place } from "../hooks/useCurrentLocation";
+import { DEFAULT_BACKGROUND } from "../utils/theme";
 
 type CitySearchProps = {
   history: Place[]; // recently picked cities, newest first
@@ -159,7 +160,7 @@ export function CitySearch({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#3B82C4",
+    backgroundColor: DEFAULT_BACKGROUND,
     paddingHorizontal: 24,
   },
   searchRow: {
