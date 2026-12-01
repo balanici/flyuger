@@ -29,3 +29,10 @@ export function formatDayLabel(date: string, index: number): string {
   const d = new Date(year, month - 1, day); // месяцы в JS считаются с 0
   return `${WEEKDAYS[d.getDay()]}, ${day} ${MONTHS[month - 1]}`;
 }
+
+// Подпись часа: "Сейчас" для первого, дальше "14:00".
+// Время уже в часовом поясе города, поэтому просто вырезаем часы из строки.
+export function formatHourLabel(time: string, index: number): string {
+  if (index === 0) return "Сейчас";
+  return time.slice(11, 16); // "2026-12-01T14:00" → "14:00"
+}

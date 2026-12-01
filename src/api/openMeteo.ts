@@ -3,6 +3,7 @@
 
 // Текущая погода — поля из блока "current" ответа
 export type CurrentWeather = {
+  time: string; // время замера в часовом поясе города, "2026-12-01T14:15"
   temperature_2m: number; // температура, °C
   apparent_temperature: number; // «ощущается как», °C
   relative_humidity_2m: number; // влажность, %
@@ -20,8 +21,17 @@ export type DayForecast = {
   tempMin: number;
 };
 
+// Прогноз на час
+export type HourForecast = {
+  time: string; // "2026-12-01T14:00"
+  temperature: number;
+  weatherCode: number;
+  isDay: boolean;
+};
+
 export type Forecast = {
   current: CurrentWeather;
+  hourly: HourForecast[]; // ближайшие 24 часа, начиная с текущего
   daily: DayForecast[];
 };
 
@@ -34,8 +44,18 @@ type DailyResponse = {
   temperature_2m_min: number[];
 };
 
+// Блок "hourly" устроен так же: параллельные массивы, по элементу на каждый час.
+// Часы идут с полуночи сегодняшнего дня и до конца прогноза (7 дней × 24 часа = 168).
+type HourlyResponse = {
+  time: string[];
+  temperature_2m: number[];
+  weather_code: number[];
+  is_day: number[];
+};
+
 type ForecastResponse = {
   current: CurrentWeather;
+  hourly: HourlyResponse;
   daily: DailyResponse;
 };
 
@@ -48,6 +68,7 @@ export async function fetchForecast(
     longitude: String(longitude),
     current:
       "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,pressure_msl",
+    hourly: "temperature_2m,weather_code,is_day",
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
     forecast_days: "7",
     wind_speed_unit: "ms", // по умолчанию км/ч, нам привычнее м/с
@@ -70,5 +91,20 @@ export async function fetchForecast(
     tempMin: data.daily.temperature_2m_min[i],
   }));
 
-  return { current: data.current, daily };
+  // Часы приходят с полуночи, а нам нужны с текущего часа.
+  // Ищем первый час, который позже текущего времени, и берём предыдущий — это «сейчас».
+  // Строки вида "2026-12-01T14:00" можно сравнивать как текст: порядок совпадает с порядком времени.
+  const nextHourIndex = data.hourly.time.findIndex((t) => t > data.current.time);
+  const startIndex = Math.max(nextHourIndex - 1, 0);
+
+  const hourly = data.hourly.time
+    .slice(startIndex, startIndex + 24) // slice — кусок массива: 24 элемента от startIndex
+    .map((time, i) => ({
+      time,
+      temperature: data.hourly.temperature_2m[startIndex + i],
+      weatherCode: data.hourly.weather_code[startIndex + i],
+      isDay: data.hourly.is_day[startIndex + i] === 1,
+    }));
+
+  return { current: data.current, hourly, daily };
 }

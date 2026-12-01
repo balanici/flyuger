@@ -12,7 +12,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 // Импорты из наших модулей. ".." — подняться на папку выше (из app/ в src/)
 import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
-import { formatDayLabel, formatTemperature, hPaToMmHg } from "../utils/format";
+import { HourCard } from "../components/HourCard";
+import {
+  formatDayLabel,
+  formatHourLabel,
+  formatTemperature,
+  hPaToMmHg,
+} from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
 // Пока город захардкожен. На этапе 6 сделаем поиск, на этапе 8 — геолокацию.
@@ -112,6 +118,25 @@ export default function Index() {
           <Text style={styles.detailLabel}>Влажность</Text>
         </View>
       </View>
+
+      <Text style={styles.sectionTitle}>По часам</Text>
+      {/* Горизонтальный список внутри вертикального — так можно */}
+      <FlatList
+        horizontal // прокрутка влево-вправо
+        data={forecast.hourly}
+        keyExtractor={(hour) => hour.time}
+        renderItem={({ item, index }) => (
+          <HourCard
+            label={formatHourLabel(item.time, index)}
+            weatherCode={item.weatherCode}
+            isDay={item.isDay}
+            temperature={item.temperature}
+          />
+        )}
+        showsHorizontalScrollIndicator={false}
+        style={styles.hourlyList}
+        contentContainerStyle={styles.hourlyContent}
+      />
 
       <Text style={styles.sectionTitle}>Прогноз на 7 дней</Text>
     </View>
@@ -216,6 +241,15 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: "uppercase",
     color: "rgba(255, 255, 255, 0.75)",
+  },
+  hourlyList: {
+    // Отрицательный отступ «вытягивает» список за поля экрана,
+    // чтобы карточки уезжали до самого края, а не обрезались на полях
+    marginHorizontal: -24,
+  },
+  hourlyContent: {
+    paddingHorizontal: 24, // а в начале и конце списка поля возвращаем
+    gap: 8, // расстояние между карточками
   },
   retryButton: {
     marginTop: 24,
