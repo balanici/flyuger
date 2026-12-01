@@ -1,13 +1,13 @@
-// Расшифровка кодов погоды WMO, которые присылает Open-Meteo в поле weather_code.
-// Список кодов: https://open-meteo.com/en/docs (раздел «WMO Weather interpretation codes»)
+// Decoding of WMO weather codes that Open-Meteo returns in the weather_code field.
+// Code list: https://open-meteo.com/en/docs (section "WMO Weather interpretation codes")
 
 type WeatherDescription = {
   text: string;
-  icon: string; // иконка днём
-  nightIcon?: string; // иконка ночью — только там, где она отличается
+  icon: string; // daytime icon
+  nightIcon?: string; // night icon, only where it differs
 };
 
-// Record<number, ...> — объект, где ключи — числа (коды), а значения — описания
+// Record<number, ...> is an object whose keys are numbers (codes) and values are descriptions
 const WEATHER_CODES: Record<number, WeatherDescription> = {
   0: { text: "Ясно", icon: "☀️", nightIcon: "🌙" },
   1: { text: "Преимущественно ясно", icon: "🌤️", nightIcon: "🌙" },
@@ -45,19 +45,19 @@ const WEATHER_CODES: Record<number, WeatherDescription> = {
   99: { text: "Сильная гроза с градом", icon: "⛈️" },
 };
 
-// export — делает функцию доступной в других файлах через import
+// export makes the function available to other files via import
 export function getWeatherInfo(
   code: number,
   isDay: boolean,
 ): { text: string; icon: string } {
   const info = WEATHER_CODES[code];
 
-  // На случай, если сервер пришлёт код, которого нет в таблице
+  // In case the server sends a code that is not in the table
   if (!info) {
     return { text: "Неизвестно", icon: "❓" };
   }
 
-  // ?? — «если слева undefined, взять то, что справа»
+  // ?? means "if the left side is undefined, take the right side"
   const icon = isDay ? info.icon : (info.nightIcon ?? info.icon);
   return { text: info.text, icon };
 }

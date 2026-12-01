@@ -1,12 +1,12 @@
-// Форматирование чисел и дат для показа на экране.
+// Formatting numbers and dates for display.
 
-// Округляем и ставим настоящий знак минуса «−» вместо дефиса «-»
+// Round and use a real minus sign "−" instead of a hyphen "-"
 export function formatTemperature(value: number): string {
   const rounded = Math.round(value);
   return rounded < 0 ? `−${Math.abs(rounded)}°` : `${rounded}°`;
 }
 
-// гПа → мм рт. ст. (привычные в России единицы)
+// hPa → mmHg (the unit people are used to in Russia)
 export function hPaToMmHg(hPa: number): number {
   return Math.round(hPa * 0.750062);
 }
@@ -17,21 +17,21 @@ const MONTHS = [
   "июл", "авг", "сен", "окт", "ноя", "дек",
 ];
 
-// Подпись дня в прогнозе: "Сегодня", "Завтра" или "Чт, 4 дек".
-// index — номер дня в прогнозе (0 — сегодня в городе, 1 — завтра).
+// Day label in the forecast: "Сегодня" (today), "Завтра" (tomorrow) or "Чт, 4 дек".
+// index is the day number in the forecast (0 = today in the city, 1 = tomorrow).
 export function formatDayLabel(date: string, index: number): string {
   if (index === 0) return "Сегодня";
   if (index === 1) return "Завтра";
 
-  // Разбираем "2026-12-04" вручную. new Date("2026-12-04") считал бы дату
-  // в UTC, и в некоторых часовых поясах день недели «съехал» бы на соседний.
+  // Parse "2026-12-04" manually. new Date("2026-12-04") would treat the date
+  // as UTC, and in some time zones the weekday would shift to the neighboring day.
   const [year, month, day] = date.split("-").map(Number);
-  const d = new Date(year, month - 1, day); // месяцы в JS считаются с 0
+  const d = new Date(year, month - 1, day); // months in JS are 0-based
   return `${WEEKDAYS[d.getDay()]}, ${day} ${MONTHS[month - 1]}`;
 }
 
-// Подпись часа: "Сейчас" для первого, дальше "14:00".
-// Время уже в часовом поясе города, поэтому просто вырезаем часы из строки.
+// Hour label: "Сейчас" (now) for the first one, then "14:00".
+// The time is already in the city's time zone, so we just cut the hours out of the string.
 export function formatHourLabel(time: string, index: number): string {
   if (index === 0) return "Сейчас";
   return time.slice(11, 16); // "2026-12-01T14:00" → "14:00"

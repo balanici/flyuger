@@ -1,19 +1,19 @@
-// Всё, что связано с запросами к Open-Meteo: типы ответа и функция загрузки.
-// Документация: https://open-meteo.com/en/docs
+// Everything related to Open-Meteo requests: response types and the fetch function.
+// Docs: https://open-meteo.com/en/docs
 
-// Текущая погода — поля из блока "current" ответа
+// Current weather: fields from the "current" block of the response
 export type CurrentWeather = {
-  time: string; // время замера в часовом поясе города, "2026-12-01T14:15"
-  temperature_2m: number; // температура, °C
-  apparent_temperature: number; // «ощущается как», °C
-  relative_humidity_2m: number; // влажность, %
-  weather_code: number; // код погоды WMO (расшифровка — в utils/weatherCodes.ts)
-  is_day: number; // 1 — день, 0 — ночь
-  wind_speed_10m: number; // скорость ветра, м/с
-  pressure_msl: number; // давление на уровне моря, гПа
+  time: string; // observation time in the city's time zone, "2026-12-01T14:15"
+  temperature_2m: number; // temperature, °C
+  apparent_temperature: number; // "feels like", °C
+  relative_humidity_2m: number; // humidity, %
+  weather_code: number; // WMO weather code (decoded in utils/weatherCodes.ts)
+  is_day: number; // 1 = day, 0 = night
+  wind_speed_10m: number; // wind speed, m/s
+  pressure_msl: number; // mean sea level pressure, hPa
 };
 
-// Прогноз на день — в удобном для нас виде (одна запись = один день)
+// Daily forecast in a convenient shape (one record = one day)
 export type DayForecast = {
   date: string; // "2026-12-01"
   weatherCode: number;
@@ -21,7 +21,7 @@ export type DayForecast = {
   tempMin: number;
 };
 
-// Прогноз на час
+// Hourly forecast
 export type HourForecast = {
   time: string; // "2026-12-01T14:00"
   temperature: number;
@@ -31,12 +31,12 @@ export type HourForecast = {
 
 export type Forecast = {
   current: CurrentWeather;
-  hourly: HourForecast[]; // ближайшие 24 часа, начиная с текущего
+  hourly: HourForecast[]; // next 24 hours, starting from the current one
   daily: DayForecast[];
 };
 
-// Так блок "daily" выглядит в ответе сервера: не список дней,
-// а отдельные массивы, где i-й элемент каждого массива относится к i-му дню.
+// This is how the "daily" block looks in the server response: not a list of days,
+// but separate arrays where the i-th element of each array belongs to the i-th day.
 type DailyResponse = {
   time: string[];
   weather_code: number[];
@@ -44,8 +44,8 @@ type DailyResponse = {
   temperature_2m_min: number[];
 };
 
-// Блок "hourly" устроен так же: параллельные массивы, по элементу на каждый час.
-// Часы идут с полуночи сегодняшнего дня и до конца прогноза (7 дней × 24 часа = 168).
+// The "hourly" block works the same way: parallel arrays, one element per hour.
+// Hours start at midnight today and run to the end of the forecast (7 days × 24 hours = 168).
 type HourlyResponse = {
   time: string[];
   temperature_2m: number[];
@@ -71,19 +71,19 @@ export async function fetchForecast(
     hourly: "temperature_2m,weather_code,is_day",
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
     forecast_days: "7",
-    wind_speed_unit: "ms", // по умолчанию км/ч, нам привычнее м/с
-    timezone: "auto", // даты и время — в часовом поясе города
+    wind_speed_unit: "ms", // km/h by default, m/s is more familiar to us
+    timezone: "auto", // dates and times in the city's time zone
   });
 
   const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
-  // fetch не считает ошибкой ответы 4xx/5xx — проверяем сами
+  // fetch does not treat 4xx/5xx responses as errors, so we check ourselves
   if (!response.ok) {
     throw new Error(`Сервер ответил ${response.status}`);
   }
   const data: ForecastResponse = await response.json();
 
-  // «Переворачиваем» параллельные массивы в список объектов-дней.
-  // map проходит по массиву дат и для каждой даты (с индексом i) собирает объект.
+  // "Transpose" the parallel arrays into a list of day objects.
+  // map walks over the dates array and builds an object for each date (with index i).
   const daily = data.daily.time.map((date, i) => ({
     date,
     weatherCode: data.daily.weather_code[i],
@@ -91,14 +91,14 @@ export async function fetchForecast(
     tempMin: data.daily.temperature_2m_min[i],
   }));
 
-  // Часы приходят с полуночи, а нам нужны с текущего часа.
-  // Ищем первый час, который позже текущего времени, и берём предыдущий — это «сейчас».
-  // Строки вида "2026-12-01T14:00" можно сравнивать как текст: порядок совпадает с порядком времени.
+  // Hours start at midnight, but we need them from the current hour.
+  // Find the first hour later than the current time and take the one before it: that is "now".
+  // Strings like "2026-12-01T14:00" can be compared as text: their order matches time order.
   const nextHourIndex = data.hourly.time.findIndex((t) => t > data.current.time);
   const startIndex = Math.max(nextHourIndex - 1, 0);
 
   const hourly = data.hourly.time
-    .slice(startIndex, startIndex + 24) // slice — кусок массива: 24 элемента от startIndex
+    .slice(startIndex, startIndex + 24) // slice takes a piece of the array: 24 elements from startIndex
     .map((time, i) => ({
       time,
       temperature: data.hourly.temperature_2m[startIndex + i],

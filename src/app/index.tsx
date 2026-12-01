@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Импорты из наших модулей. ".." — подняться на папку выше (из app/ в src/)
+// Imports from our own modules. ".." goes one folder up (from app/ to src/)
 import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
 import { HourCard } from "../components/HourCard";
@@ -21,18 +21,18 @@ import {
 } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
-// Пока город захардкожен. На этапе 6 сделаем поиск, на этапе 8 — геолокацию.
+// The city is hardcoded for now. Search comes in stage 6, geolocation in stage 8.
 // const CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
 const CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
 
 export default function Index() {
-  // useState — «память» компонента. При изменении состояния экран перерисовывается.
+  // useState is the component's "memory". When state changes, the screen re-renders.
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Запрос и сохранение результата. setState вызывается только в .then/.catch/.finally —
-  // то есть уже после ответа сервера, а не сразу.
+  // Fetch and store the result. setState is only called in .then/.catch/.finally,
+  // i.e. after the server responds, not synchronously.
   function loadForecast() {
     fetchForecast(CITY.latitude, CITY.longitude)
       .then((data) => {
@@ -43,19 +43,19 @@ export default function Index() {
       .finally(() => setLoading(false));
   }
 
-  // useEffect с пустым массивом [] — выполнить один раз, когда экран появился
+  // useEffect with an empty array [] runs once, when the screen appears
   useEffect(() => {
     loadForecast();
   }, []);
 
-  // Кнопка «Повторить»: снова показать крутилку и загрузить заново
+  // "Retry" button: show the spinner again and reload
   function retry() {
     setLoading(true);
     setError(null);
     loadForecast();
   }
 
-  // Пока грузим — крутилка
+  // Loading: show a spinner
   if (loading) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
@@ -64,7 +64,7 @@ export default function Index() {
     );
   }
 
-  // Ошибка (нет интернета, сервер недоступен) — сообщение и кнопка «Повторить»
+  // Error (no internet, server unavailable): message and a "Retry" button
   if (error || !forecast) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
@@ -77,12 +77,12 @@ export default function Index() {
     );
   }
 
-  // Данные есть — расшифровываем код погоды и показываем
+  // Data is here: decode the weather code and render
   const weather = forecast.current;
   const info = getWeatherInfo(weather.weather_code, weather.is_day === 1);
 
-  // Верхняя часть экрана: город, текущая погода, показатели.
-  // Это обычный JSX, сохранённый в переменную, — передадим его в FlatList как «шапку».
+  // Top part of the screen: city, current weather, details.
+  // It is plain JSX stored in a variable; we pass it to FlatList as the header.
   const header = (
     <View>
       <Text style={styles.city}>{CITY.name}</Text>
@@ -120,9 +120,9 @@ export default function Index() {
       </View>
 
       <Text style={styles.sectionTitle}>По часам</Text>
-      {/* Горизонтальный список внутри вертикального — так можно */}
+      {/* A horizontal list inside a vertical one is fine */}
       <FlatList
-        horizontal // прокрутка влево-вправо
+        horizontal // scroll left-right
         data={forecast.hourly}
         keyExtractor={(hour) => hour.time}
         renderItem={({ item, index }) => (
@@ -142,14 +142,14 @@ export default function Index() {
     </View>
   );
 
-  // FlatList — прокручиваемый список. Весь экран теперь прокручивается:
-  // сверху «шапка» с текущей погодой, ниже — строки по дням.
+  // FlatList is a scrollable list. The whole screen scrolls now:
+  // the header with current weather on top, daily rows below.
   return (
     <SafeAreaView style={styles.screen}>
       <FlatList
-        data={forecast.daily} // массив данных
-        keyExtractor={(day) => day.date} // уникальный ключ каждой строки
-        // как нарисовать один элемент списка
+        data={forecast.daily} // data array
+        keyExtractor={(day) => day.date} // unique key for each row
+        // how to render one list item
         renderItem={({ item, index }) => (
           <DayCard
             label={formatDayLabel(item.date, index)}
@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   main: {
-    // Внутри прокручиваемого списка flex: 1 не работает (высота не ограничена),
-    // поэтому вместо «занять всё место» — просто отступы сверху и снизу
+    // flex: 1 does not work inside a scrollable list (height is unbounded),
+    // so instead of "take all the space" we just use vertical padding
     alignItems: "center",
     paddingVertical: 32,
   },
@@ -243,13 +243,13 @@ const styles = StyleSheet.create({
     color: "rgba(255, 255, 255, 0.75)",
   },
   hourlyList: {
-    // Отрицательный отступ «вытягивает» список за поля экрана,
-    // чтобы карточки уезжали до самого края, а не обрезались на полях
+    // Negative margin pulls the list out past the screen padding
+    // so the cards scroll to the very edge instead of being clipped
     marginHorizontal: -24,
   },
   hourlyContent: {
-    paddingHorizontal: 24, // а в начале и конце списка поля возвращаем
-    gap: 8, // расстояние между карточками
+    paddingHorizontal: 24, // and restore the padding at the start and end of the list
+    gap: 8, // spacing between cards
   },
   retryButton: {
     marginTop: 24,

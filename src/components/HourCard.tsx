@@ -4,15 +4,15 @@ import { formatTemperature } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
 type HourCardProps = {
-  label: string; // "Сейчас" или "14:00"
+  label: string; // "Сейчас" (now) or "14:00"
   weatherCode: number;
   isDay: boolean;
   temperature: number;
 };
 
-// Карточка одного часа: время, иконка, температура — столбиком
+// Card for one hour: time, icon, temperature stacked vertically
 export function HourCard({ label, weatherCode, isDay, temperature }: HourCardProps) {
-  // В отличие от прогноза по дням, здесь ночные часы получают ночные иконки
+  // Unlike the daily forecast, night hours get night icons here
   const info = getWeatherInfo(weatherCode, isDay);
 
   return (

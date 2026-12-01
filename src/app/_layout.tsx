@@ -1,14 +1,14 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
-// Корневой layout: «рамка» вокруг всех экранов приложения.
-// Stack — навигация стопкой экранов (как карточки, одна поверх другой).
+// Root layout: the "frame" around all screens of the app.
+// Stack is stack navigation (screens pushed on top of each other like cards).
 export default function RootLayout() {
   return (
     <>
-      {/* Светлые значки в строке состояния (часы, батарея) — на синем фоне */}
+      {/* Light status bar icons (clock, battery) on the blue background */}
       <StatusBar style="light" />
-      {/* headerShown: false — прячем стандартную шапку с названием экрана */}
+      {/* headerShown: false hides the default header with the screen title */}
       <Stack screenOptions={{ headerShown: false }} />
     </>
   );

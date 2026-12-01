@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { formatTemperature } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
-// Props — «входные параметры» компонента, как аргументы у функции.
-// Использование: <DayCard label="Завтра" weatherCode={3} tempMax={2} tempMin={-5} />
+// Props are the component's "input parameters", like function arguments.
+// Usage: <DayCard label="Завтра" weatherCode={3} tempMax={2} tempMin={-5} />
 type DayCardProps = {
   label: string;
   weatherCode: number;
@@ -12,9 +12,9 @@ type DayCardProps = {
   tempMin: number;
 };
 
-// Одна строка прогноза: день | иконка и описание | мин / макс
+// One forecast row: day | icon and description | min / max
 export function DayCard({ label, weatherCode, tempMax, tempMin }: DayCardProps) {
-  // В дневном прогнозе всегда дневная иконка
+  // Daily forecast always uses the daytime icon
   const info = getWeatherInfo(weatherCode, true);
 
   return (
@@ -37,17 +37,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 12,
-    // тонкая линия-разделитель между днями
+    // thin divider line between days
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(255, 255, 255, 0.3)",
   },
   label: {
-    width: 90, // фиксированная ширина, чтобы иконки выстроились в колонку
+    width: 90, // fixed width so the icons line up in a column
     fontSize: 16,
     color: "white",
   },
   weather: {
-    flex: 1, // забирает всё место между днём и температурами
+    flex: 1, // takes all the space between the day and the temperatures
     flexDirection: "row",
     alignItems: "center",
   },
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   text: {
-    flexShrink: 1, // длинный текст обрежется «…», а не вытолкнет температуры
+    flexShrink: 1, // long text gets truncated with "…" instead of pushing the temperatures out
     fontSize: 14,
     color: "rgba(255, 255, 255, 0.75)",
   },
