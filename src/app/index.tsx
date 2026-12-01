@@ -14,6 +14,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
 import { HourCard } from "../components/HourCard";
+import { Place, useCurrentLocation } from "../hooks/useCurrentLocation";
 import {
   formatDayLabel,
   formatHourLabel,
@@ -22,11 +23,12 @@ import {
 } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
-// City shown on startup. Geolocation comes in stage 8, remembering the last city in stage 9.
+// Fallback city when geolocation is unavailable. Remembering the last city comes in stage 9.
 // const DEFAULT_CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
 const DEFAULT_CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
 
-// Route params that the search screen sends back. Params always travel as strings
+// Route params that the search screen sends back. No params means "my location".
+// Params always travel as strings
 // (they are part of a URL like "/?name=Лондон&latitude=51.5"), so we convert numbers ourselves.
 type IndexParams = {
   name?: string;
@@ -43,9 +45,34 @@ type LoadResult =
 export default function Index() {
   // Read params of this route. Empty on first launch, filled after a city is picked in search.
   const params = useLocalSearchParams<IndexParams>();
-  const cityName = params.name ?? DEFAULT_CITY.name;
-  const latitude = params.latitude ? Number(params.latitude) : DEFAULT_CITY.latitude;
-  const longitude = params.longitude ? Number(params.longitude) : DEFAULT_CITY.longitude;
+  // Our own hook: asks for permission and detects the current position (once, on startup)
+  const location = useCurrentLocation();
+
+  // Decide which place to show:
+  // 1) a city picked in search → it;
+  // 2) otherwise my location → once it is detected;
+  // 3) location unavailable → the fallback city plus a short note why.
+  let place: Place | null = null; // null = still detecting the location
+  let isMyLocation = false;
+  let locationNote: string | null = null;
+
+  if (params.latitude && params.longitude) {
+    place = {
+      name: params.name ?? "",
+      latitude: Number(params.latitude),
+      longitude: Number(params.longitude),
+    };
+  } else if (location.status === "ready") {
+    place = location.place;
+    isMyLocation = true;
+  } else if (location.status === "unavailable") {
+    place = DEFAULT_CITY;
+    locationNote = location.reason;
+  }
+
+  // Plain numbers for the effect dependencies (an object would be "new" on every render)
+  const latitude = place?.latitude;
+  const longitude = place?.longitude;
 
   // Bumping this number forces a reload (used by the "Retry" button)
   const [reloadKey, setReloadKey] = useState(0);
@@ -54,7 +81,7 @@ export default function Index() {
   // Each request is identified by city + reload counter.
   // "Loading" is not stored separately: we are loading while the last result
   // belongs to a different request. This is called "derived state".
-  const requestKey = `${latitude},${longitude},${reloadKey}`;
+  const requestKey = place ? `${latitude},${longitude},${reloadKey}` : null;
 
   // The effect re-runs whenever something in the dependency array changes:
   // on first render, when a new city arrives from search, and on "Retry".
@@ -62,6 +89,9 @@ export default function Index() {
   useEffect(() => {
     // If the city changes while a request is in flight, ignore the old response,
     // otherwise a slow answer for the previous city could overwrite the new one
+    // Nothing to load until we know the place
+    if (latitude === undefined || longitude === undefined || requestKey === null) return;
+
     let cancelled = false;
 
     fetchForecast(latitude, longitude)
@@ -85,7 +115,7 @@ export default function Index() {
 
   // Loading: show a spinner
   // (written out instead of a separate variable so TypeScript knows "result" is not null below)
-  if (!result || result.key !== requestKey) {
+  if (!place || !result || result.key !== requestKey) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <ActivityIndicator size="large" color="white" />
@@ -117,8 +147,12 @@ export default function Index() {
     <View>
       {/* Tap the city name to open the search screen (src/app/search.tsx) */}
       <Pressable onPress={() => router.push("/search")} hitSlop={8}>
-        <Text style={styles.city}>{cityName} 🔍</Text>
+        <Text style={styles.city}>
+          {isMyLocation ? "📍 " : ""}
+          {place.name} 🔍
+        </Text>
       </Pressable>
+      {locationNote && <Text style={styles.locationNote}>{locationNote}</Text>}
 
       <View style={styles.main}>
         <Text style={styles.icon}>{info.icon}</Text>
@@ -218,6 +252,12 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "600",
     color: "white",
+    textAlign: "center",
+  },
+  locationNote: {
+    marginTop: 4,
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.75)",
     textAlign: "center",
   },
   main: {

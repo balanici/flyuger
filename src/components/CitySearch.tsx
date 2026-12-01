@@ -15,6 +15,7 @@ import { City, searchCities } from "../api/geocoding";
 type CitySearchProps = {
   onSelect: (city: City) => void; // called when the user taps a city
   onCancel: () => void; // called when the user taps "Отмена"
+  onSelectMyLocation: () => void; // called when the user taps "Моё местоположение"
 };
 
 // Search requests start from this many characters
@@ -22,7 +23,7 @@ const MIN_QUERY_LENGTH = 2;
 // Debounce: wait this long after the last keystroke before sending a request
 const DEBOUNCE_MS = 400;
 
-export function CitySearch({ onSelect, onCancel }: CitySearchProps) {
+export function CitySearch({ onSelect, onCancel, onSelectMyLocation }: CitySearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<City[]>([]);
   const [loading, setLoading] = useState(false);
@@ -83,6 +84,13 @@ export function CitySearch({ onSelect, onCancel }: CitySearchProps) {
           <Text style={styles.cancel}>Отмена</Text>
         </Pressable>
       </View>
+
+      {/* Until the user starts typing, offer to switch back to the current location */}
+      {tooShort && (
+        <Pressable style={styles.result} onPress={onSelectMyLocation}>
+          <Text style={styles.resultName}>📍 Моё местоположение</Text>
+        </Pressable>
+      )}
 
       {loading && <ActivityIndicator style={styles.spinner} color="white" />}
       {error && <Text style={styles.message}>{error}</Text>}

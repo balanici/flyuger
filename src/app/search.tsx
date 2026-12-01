@@ -18,6 +18,17 @@ export default function SearchScreen() {
     });
   }
 
+  // Back to the main screen without params: it shows the current location again
+  function handleSelectMyLocation() {
+    router.dismissTo({ pathname: "/", params: {} });
+  }
+
   // "Отмена" simply goes back, like the system Back button
-  return <CitySearch onSelect={handleSelect} onCancel={() => router.back()} />;
+  return (
+    <CitySearch
+      onSelect={handleSelect}
+      onCancel={() => router.back()}
+      onSelectMyLocation={handleSelectMyLocation}
+    />
+  );
 }
