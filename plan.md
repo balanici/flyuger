@@ -142,8 +142,9 @@ Expo выбран потому, что с ним проще всего нача�
 Два варианта, попробуем оба:
 
 - [ ] **Вариант A — облачная сборка EAS:** аккаунт на expo.dev, `eas build -p android --profile preview` → получить `.apk`, скачать и установить на телефон
-- [ ] **Вариант B — локальная сборка:** `npx expo prebuild` + Android SDK (уже есть в `~/Android/Sdk`) → `npx expo run:android --variant release` с телефоном по USB (режим разработчика + USB-отладка)
-- [ ] Разобрать, чем отличаются debug и release сборки, что такое подпись (keystore)
+- [x] **Вариант B — локальная сборка:** `npx expo prebuild` + Android SDK (уже есть в `~/Android/Sdk`) → `cd android && ./gradlew assembleRelease` → `adb install -r android/app/build/outputs/apk/release/app-release.apk` с телефоном по USB (режим разработчика + USB-отладка)
+  - Linux: `adb devices` → `no permissions` → нужно udev-правило `/etc/udev/rules.d/51-android.rules` (Xiaomi vendor id `2717`), затем `udevadm control --reload-rules && udevadm trigger`
+- [x] Разобрать, чем отличаются debug и release сборки, что такое подпись (keystore)
 
 **Чему учимся:** как из JS-кода получается настоящее Android-приложение.
 
