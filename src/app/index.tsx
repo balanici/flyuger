@@ -8,11 +8,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { router, useLocalSearchParams } from "expo-router";
 
 // Imports from our own modules. ".." goes one folder up (from app/ to src/)
-import { City } from "../api/geocoding";
 import { fetchForecast, Forecast } from "../api/openMeteo";
-import { CitySearch } from "../components/CitySearch";
 import { DayCard } from "../components/DayCard";
 import { HourCard } from "../components/HourCard";
 import {
@@ -24,75 +23,69 @@ import {
 import { getWeatherInfo } from "../utils/weatherCodes";
 
 // City shown on startup. Geolocation comes in stage 8, remembering the last city in stage 9.
-// "Pick" takes only the listed fields from the City type.
-type SelectedCity = Pick<City, "name" | "latitude" | "longitude">;
-// const DEFAULT_CITY: SelectedCity = { name: "Москва", latitude: 55.75, longitude: 37.62 };
-const DEFAULT_CITY: SelectedCity = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
+// const DEFAULT_CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
+const DEFAULT_CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
+
+// Route params that the search screen sends back. Params always travel as strings
+// (they are part of a URL like "/?name=Лондон&latitude=51.5"), so we convert numbers ourselves.
+type IndexParams = {
+  name?: string;
+  latitude?: string;
+  longitude?: string;
+};
+
+// Result of the last request: either a forecast or an error.
+// "key" says which request it belongs to (see requestKey below).
+type LoadResult =
+  | { key: string; forecast: Forecast; error?: undefined }
+  | { key: string; error: string; forecast?: undefined };
 
 export default function Index() {
-  // useState is the component's "memory". When state changes, the screen re-renders.
-  const [forecast, setForecast] = useState<Forecast | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [city, setCity] = useState<SelectedCity>(DEFAULT_CITY);
-  const [searching, setSearching] = useState(false); // search screen is open
+  // Read params of this route. Empty on first launch, filled after a city is picked in search.
+  const params = useLocalSearchParams<IndexParams>();
+  const cityName = params.name ?? DEFAULT_CITY.name;
+  const latitude = params.latitude ? Number(params.latitude) : DEFAULT_CITY.latitude;
+  const longitude = params.longitude ? Number(params.longitude) : DEFAULT_CITY.longitude;
+
   // Bumping this number forces a reload (used by the "Retry" button)
   const [reloadKey, setReloadKey] = useState(0);
+  const [result, setResult] = useState<LoadResult | null>(null);
+
+  // Each request is identified by city + reload counter.
+  // "Loading" is not stored separately: we are loading while the last result
+  // belongs to a different request. This is called "derived state".
+  const requestKey = `${latitude},${longitude},${reloadKey}`;
 
   // The effect re-runs whenever something in the dependency array changes:
-  // on first render, when a new city is picked, and on "Retry".
-  // setState is only called in .then/.catch/.finally, i.e. after the server responds.
+  // on first render, when a new city arrives from search, and on "Retry".
+  // setState is only called after the server responds.
   useEffect(() => {
     // If the city changes while a request is in flight, ignore the old response,
     // otherwise a slow answer for the previous city could overwrite the new one
     let cancelled = false;
 
-    fetchForecast(city.latitude, city.longitude)
-      .then((data) => {
-        if (cancelled) return;
-        setForecast(data);
-        setError(null);
+    fetchForecast(latitude, longitude)
+      .then((forecast) => {
+        if (!cancelled) setResult({ key: requestKey, forecast });
       })
       .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setResult({ key: requestKey, error: e.message });
       });
 
     // Cleanup runs before the next effect run
     return () => {
       cancelled = true;
     };
-  }, [city, reloadKey]);
+  }, [latitude, longitude, requestKey]);
 
-  // "Retry" button: show the spinner again and reload
+  // "Retry" button: a new requestKey means "loading" again, and the effect re-runs
   function retry() {
-    setLoading(true);
-    setError(null);
     setReloadKey((k) => k + 1);
   }
 
-  // A city was picked in search: close search and load its forecast
-  function handleSelectCity(selected: City) {
-    setSearching(false);
-    setLoading(true);
-    setCity(selected);
-  }
-
-  // Search is open: show it instead of the forecast.
-  // (In stage 7 search becomes a separate screen with navigation.)
-  if (searching) {
-    return (
-      <CitySearch
-        onSelect={handleSelectCity}
-        onCancel={() => setSearching(false)}
-      />
-    );
-  }
-
   // Loading: show a spinner
-  if (loading) {
+  // (written out instead of a separate variable so TypeScript knows "result" is not null below)
+  if (!result || result.key !== requestKey) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <ActivityIndicator size="large" color="white" />
@@ -101,11 +94,11 @@ export default function Index() {
   }
 
   // Error (no internet, server unavailable): message and a "Retry" button
-  if (error || !forecast) {
+  if (result.error !== undefined) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <Text style={styles.description}>Не удалось загрузить погоду</Text>
-        <Text style={styles.feelsLike}>{error}</Text>
+        <Text style={styles.feelsLike}>{result.error}</Text>
         <Pressable style={styles.retryButton} onPress={retry}>
           <Text style={styles.retryText}>Повторить</Text>
         </Pressable>
@@ -114,6 +107,7 @@ export default function Index() {
   }
 
   // Data is here: decode the weather code and render
+  const forecast = result.forecast;
   const weather = forecast.current;
   const info = getWeatherInfo(weather.weather_code, weather.is_day === 1);
 
@@ -121,9 +115,9 @@ export default function Index() {
   // It is plain JSX stored in a variable; we pass it to FlatList as the header.
   const header = (
     <View>
-      {/* Tap the city name to open search */}
-      <Pressable onPress={() => setSearching(true)} hitSlop={8}>
-        <Text style={styles.city}>{city.name} 🔍</Text>
+      {/* Tap the city name to open the search screen (src/app/search.tsx) */}
+      <Pressable onPress={() => router.push("/search")} hitSlop={8}>
+        <Text style={styles.city}>{cityName} 🔍</Text>
       </Pressable>
 
       <View style={styles.main}>
