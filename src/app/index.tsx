@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -8,75 +9,28 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Импорт из нашего модуля. ".." — подняться на папку выше (из app/ в src/)
+// Импорты из наших модулей. ".." — подняться на папку выше (из app/ в src/)
+import { fetchForecast, Forecast } from "../api/openMeteo";
+import { DayCard } from "../components/DayCard";
+import { formatDayLabel, formatTemperature, hPaToMmHg } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
 // Пока город захардкожен. На этапе 6 сделаем поиск, на этапе 8 — геолокацию.
 // const CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
 const CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
 
-// Описываем форму ответа Open-Meteo, чтобы TypeScript подсказывал поля и ловил опечатки.
-// Здесь только те поля, которые мы запрашиваем.
-type CurrentWeather = {
-  temperature_2m: number; // температура, °C
-  apparent_temperature: number; // «ощущается как», °C
-  relative_humidity_2m: number; // влажность, %
-  weather_code: number; // код погоды WMO (расшифровка — в utils/weatherCodes.ts)
-  is_day: number; // 1 — день, 0 — ночь
-  wind_speed_10m: number; // скорость ветра, м/с
-  pressure_msl: number; // давление на уровне моря, гПа
-};
-
-type ForecastResponse = {
-  current: CurrentWeather;
-};
-
-// Загрузка текущей погоды. async-функция возвращает Promise — «обещание» результата в будущем.
-async function fetchCurrentWeather(
-  latitude: number,
-  longitude: number,
-): Promise<CurrentWeather> {
-  const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-    current:
-      "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,pressure_msl",
-    wind_speed_unit: "ms", // по умолчанию км/ч, нам привычнее м/с
-    timezone: "auto",
-  });
-
-  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
-  // fetch не считает ошибкой ответы 4xx/5xx — проверяем сами
-  if (!response.ok) {
-    throw new Error(`Сервер ответил ${response.status}`);
-  }
-  const data: ForecastResponse = await response.json();
-  return data.current;
-}
-
-// гПа → мм рт. ст. (привычные в России единицы)
-function hPaToMmHg(hPa: number): number {
-  return Math.round(hPa * 0.750062);
-}
-
-// Округляем и ставим настоящий знак минуса «−» вместо дефиса «-»
-function formatTemperature(value: number): string {
-  const rounded = Math.round(value);
-  return rounded < 0 ? `−${Math.abs(rounded)}°` : `${rounded}°`;
-}
-
 export default function Index() {
   // useState — «память» компонента. При изменении состояния экран перерисовывается.
-  const [weather, setWeather] = useState<CurrentWeather | null>(null);
+  const [forecast, setForecast] = useState<Forecast | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Запрос и сохранение результата. setState вызывается только в .then/.catch/.finally —
   // то есть уже после ответа сервера, а не сразу.
-  function loadWeather() {
-    fetchCurrentWeather(CITY.latitude, CITY.longitude)
+  function loadForecast() {
+    fetchForecast(CITY.latitude, CITY.longitude)
       .then((data) => {
-        setWeather(data);
+        setForecast(data);
         setError(null);
       })
       .catch((e: Error) => setError(e.message))
@@ -85,14 +39,14 @@ export default function Index() {
 
   // useEffect с пустым массивом [] — выполнить один раз, когда экран появился
   useEffect(() => {
-    loadWeather();
+    loadForecast();
   }, []);
 
   // Кнопка «Повторить»: снова показать крутилку и загрузить заново
   function retry() {
     setLoading(true);
     setError(null);
-    loadWeather();
+    loadForecast();
   }
 
   // Пока грузим — крутилка
@@ -105,7 +59,7 @@ export default function Index() {
   }
 
   // Ошибка (нет интернета, сервер недоступен) — сообщение и кнопка «Повторить»
-  if (error || !weather) {
+  if (error || !forecast) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <Text style={styles.description}>Не удалось загрузить погоду</Text>
@@ -118,10 +72,13 @@ export default function Index() {
   }
 
   // Данные есть — расшифровываем код погоды и показываем
+  const weather = forecast.current;
   const info = getWeatherInfo(weather.weather_code, weather.is_day === 1);
 
-  return (
-    <SafeAreaView style={styles.screen}>
+  // Верхняя часть экрана: город, текущая погода, показатели.
+  // Это обычный JSX, сохранённый в переменную, — передадим его в FlatList как «шапку».
+  const header = (
+    <View>
       <Text style={styles.city}>{CITY.name}</Text>
 
       <View style={styles.main}>
@@ -155,6 +112,31 @@ export default function Index() {
           <Text style={styles.detailLabel}>Влажность</Text>
         </View>
       </View>
+
+      <Text style={styles.sectionTitle}>Прогноз на 7 дней</Text>
+    </View>
+  );
+
+  // FlatList — прокручиваемый список. Весь экран теперь прокручивается:
+  // сверху «шапка» с текущей погодой, ниже — строки по дням.
+  return (
+    <SafeAreaView style={styles.screen}>
+      <FlatList
+        data={forecast.daily} // массив данных
+        keyExtractor={(day) => day.date} // уникальный ключ каждой строки
+        // как нарисовать один элемент списка
+        renderItem={({ item, index }) => (
+          <DayCard
+            label={formatDayLabel(item.date, index)}
+            weatherCode={item.weatherCode}
+            tempMax={item.tempMax}
+            tempMin={item.tempMin}
+          />
+        )}
+        ListHeaderComponent={header}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+      />
     </SafeAreaView>
   );
 }
@@ -163,11 +145,15 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: "#3B82C4",
-    paddingHorizontal: 24,
   },
   centered: {
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  listContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 32,
   },
   city: {
     marginTop: 24,
@@ -177,9 +163,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   main: {
-    flex: 1,
+    // Внутри прокручиваемого списка flex: 1 не работает (высота не ограничена),
+    // поэтому вместо «занять всё место» — просто отступы сверху и снизу
     alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: 32,
   },
   icon: {
     fontSize: 80,
@@ -203,7 +190,6 @@ const styles = StyleSheet.create({
   details: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 32,
     padding: 16,
     borderRadius: 16,
     backgroundColor: "rgba(255, 255, 255, 0.15)",
@@ -220,6 +206,15 @@ const styles = StyleSheet.create({
   detailLabel: {
     marginTop: 4,
     fontSize: 13,
+    color: "rgba(255, 255, 255, 0.75)",
+  },
+  sectionTitle: {
+    marginTop: 32,
+    marginBottom: 4,
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 1,
+    textTransform: "uppercase",
     color: "rgba(255, 255, 255, 0.75)",
   },
   retryButton: {
