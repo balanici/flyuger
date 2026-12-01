@@ -1,0 +1,8 @@
+{
+  "android": {
+    "app_name": "Флюгер"
+  },
+  "ios": {
+    "CFBundleDisplayName": "Флюгер"
+  }
+}

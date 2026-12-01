@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { City, searchCities } from "../api/geocoding";
 import { Place } from "../hooks/useCurrentLocation";
+import { useI18n } from "../i18n/I18nProvider";
 import { DEFAULT_BACKGROUND } from "../utils/theme";
 
 type CitySearchProps = {
@@ -20,8 +21,8 @@ type CitySearchProps = {
   // A City has more fields than a Place, but TypeScript accepts it: it has all Place fields.
   onSelect: (city: Place) => void;
   onRemoveFromHistory: (city: Place) => void;
-  onCancel: () => void; // called when the user taps "Отмена"
-  onSelectMyLocation: () => void; // called when the user taps "Моё местоположение"
+  onCancel: () => void; // called when the user taps "Cancel"
+  onSelectMyLocation: () => void; // called when the user taps "My location"
 };
 
 // Search requests start from this many characters
@@ -36,6 +37,7 @@ export function CitySearch({
   onCancel,
   onSelectMyLocation,
 }: CitySearchProps) {
+  const { t, language } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<City[]>([]);
   const [loading, setLoading] = useState(false);
@@ -57,7 +59,7 @@ export function CitySearch({
     // Do not send a request on every keystroke: wait for a pause in typing
     const timer = setTimeout(() => {
       setLoading(true);
-      searchCities(trimmed, controller.signal)
+      searchCities(trimmed, language, controller.signal)
         .then((cities) => {
           setResults(cities);
           setResultsQuery(trimmed);
@@ -77,7 +79,7 @@ export function CitySearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed, tooShort]);
+  }, [trimmed, tooShort, language]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -86,14 +88,14 @@ export function CitySearch({
           style={styles.input}
           value={query}
           onChangeText={setQuery} // called on every keystroke
-          placeholder="Название города"
+          placeholder={t.searchPlaceholder}
           placeholderTextColor="rgba(255, 255, 255, 0.6)"
           autoFocus // open the keyboard right away
           autoCorrect={false}
           returnKeyType="search"
         />
         <Pressable onPress={onCancel} hitSlop={8}>
-          <Text style={styles.cancel}>Отмена</Text>
+          <Text style={styles.cancel}>{t.cancel}</Text>
         </Pressable>
       </View>
 
@@ -106,10 +108,10 @@ export function CitySearch({
           ListHeaderComponent={
             <>
               <Pressable style={styles.result} onPress={onSelectMyLocation}>
-                <Text style={styles.resultName}>📍 Моё местоположение</Text>
+                <Text style={styles.resultName}>📍 {t.myLocation}</Text>
               </Pressable>
               {history.length > 0 && (
-                <Text style={styles.sectionTitle}>Недавние</Text>
+                <Text style={styles.sectionTitle}>{t.recent}</Text>
               )}
             </>
           }
@@ -148,7 +150,7 @@ export function CitySearch({
           )}
           ListEmptyComponent={
             resultsQuery === trimmed && !loading && !error ? (
-              <Text style={styles.message}>Ничего не найдено</Text>
+              <Text style={styles.message}>{t.nothingFound}</Text>
             ) : undefined
           }
         />

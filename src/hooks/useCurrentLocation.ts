@@ -4,20 +4,24 @@ import { useEffect, useState } from "react";
 import { localizeCityName } from "../api/geocoding";
 
 export type Place = {
-  name: string;
+  name: string; // "" = no name known (the UI shows "My location" instead)
   latitude: number;
   longitude: number;
+  id?: number; // geocoding id, if the place came from search (used to translate the name)
+  language?: string; // language the name is in
 };
 
 // Three possible states: still detecting, found, or unavailable (no permission, GPS off, ...)
 export type LocationState =
   | { status: "loading" }
   | { status: "ready"; place: Place }
-  | { status: "unavailable"; reason: string };
+  // reason is a code, the UI turns it into text in the current language
+  | { status: "unavailable"; reason: "denied" | "failed" };
 
 // A custom hook: a function whose name starts with "use" and which uses other hooks inside.
-// It hides all the location logic, so a screen just calls useCurrentLocation().
-export function useCurrentLocation(): LocationState {
+// It hides all the location logic, so a screen just calls useCurrentLocation(language).
+// language: in which language to name the city; when it changes, the hook runs again.
+export function useCurrentLocation(language: string): LocationState {
   const [state, setState] = useState<LocationState>({ status: "loading" });
 
   useEffect(() => {
@@ -31,7 +35,7 @@ export function useCurrentLocation(): LocationState {
         const permission = await Location.requestForegroundPermissionsAsync();
         if (permission.status !== "granted") {
           if (!cancelled) {
-            setState({ status: "unavailable", reason: "Нет доступа к геолокации" });
+            setState({ status: "unavailable", reason: "denied" });
           }
           return;
         }
@@ -46,19 +50,20 @@ export function useCurrentLocation(): LocationState {
         const { latitude, longitude } = position.coords;
 
         // 3. Coordinates → city name ("reverse geocoding", done by the phone itself).
-        //    If it fails, we still show the weather, just with a generic name.
-        let name = "Моё местоположение";
+        //    If it fails, we still show the weather, just without a name.
+        let name = "";
         try {
           const [address] = await Location.reverseGeocodeAsync({ latitude, longitude });
           const localName = address?.city ?? address?.subregion ?? address?.region;
           if (localName) {
             // 4. The phone answers in the system language; translate the name
-            //    via Open-Meteo, falling back to the phone's version
+            //    into the app language via Open-Meteo, falling back to the phone's version
             name =
-              (await localizeCityName(localName, latitude, longitude)) ?? localName;
+              (await localizeCityName(localName, latitude, longitude, language)) ??
+              localName;
           }
         } catch {
-          // keep the generic name
+          // keep the empty name
         }
 
         if (!cancelled) {
@@ -67,7 +72,7 @@ export function useCurrentLocation(): LocationState {
       } catch {
         // e.g. location services are turned off in the phone settings
         if (!cancelled) {
-          setState({ status: "unavailable", reason: "Не удалось определить местоположение" });
+          setState({ status: "unavailable", reason: "failed" });
         }
       }
     }
@@ -77,7 +82,7 @@ export function useCurrentLocation(): LocationState {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [language]);
 
   return state;
 }

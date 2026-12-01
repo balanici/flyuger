@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { formatTemperature } from "../utils/format";
-import { getWeatherInfo } from "../utils/weatherCodes";
+import { getWeatherIcon } from "../utils/weatherCodes";
 
 type HourCardProps = {
-  label: string; // "Сейчас" (now) or "14:00"
+  label: string; // "Now" or "14:00"
   weatherCode: number;
   isDay: boolean;
   temperature: number;
@@ -13,12 +13,12 @@ type HourCardProps = {
 // Card for one hour: time, icon, temperature stacked vertically
 export function HourCard({ label, weatherCode, isDay, temperature }: HourCardProps) {
   // Unlike the daily forecast, night hours get night icons here
-  const info = getWeatherInfo(weatherCode, isDay);
+  const icon = getWeatherIcon(weatherCode, isDay);
 
   return (
     <View style={styles.card}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.icon}>{info.icon}</Text>
+      <Text style={styles.icon}>{icon}</Text>
       <Text style={styles.temperature}>{formatTemperature(temperature)}</Text>
     </View>
   );

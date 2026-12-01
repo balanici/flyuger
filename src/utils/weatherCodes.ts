@@ -1,63 +1,57 @@
-// Decoding of WMO weather codes that Open-Meteo returns in the weather_code field.
+// Icons for WMO weather codes that Open-Meteo returns in the weather_code field.
 // Code list: https://open-meteo.com/en/docs (section "WMO Weather interpretation codes")
+// Texts for the codes live in i18n/translations.ts (they depend on the language).
 
-type WeatherDescription = {
-  text: string;
+type WeatherIcon = {
   icon: string; // daytime icon
   nightIcon?: string; // night icon, only where it differs
 };
 
-// Record<number, ...> is an object whose keys are numbers (codes) and values are descriptions
-const WEATHER_CODES: Record<number, WeatherDescription> = {
-  0: { text: "Ясно", icon: "☀️", nightIcon: "🌙" },
-  1: { text: "Преимущественно ясно", icon: "🌤️", nightIcon: "🌙" },
-  2: { text: "Переменная облачность", icon: "⛅", nightIcon: "☁️" },
-  3: { text: "Пасмурно", icon: "☁️" },
+// Record<number, ...> is an object whose keys are numbers (codes) and values are icons
+const WEATHER_ICONS: Record<number, WeatherIcon> = {
+  0: { icon: "☀️", nightIcon: "🌙" },
+  1: { icon: "🌤️", nightIcon: "🌙" },
+  2: { icon: "⛅", nightIcon: "☁️" },
+  3: { icon: "☁️" },
 
-  45: { text: "Туман", icon: "🌫️" },
-  48: { text: "Туман с изморозью", icon: "🌫️" },
+  45: { icon: "🌫️" },
+  48: { icon: "🌫️" },
 
-  51: { text: "Слабая морось", icon: "🌦️", nightIcon: "🌧️" },
-  53: { text: "Морось", icon: "🌧️" },
-  55: { text: "Сильная морось", icon: "🌧️" },
-  56: { text: "Слабая ледяная морось", icon: "🌧️" },
-  57: { text: "Ледяная морось", icon: "🌧️" },
+  51: { icon: "🌦️", nightIcon: "🌧️" },
+  53: { icon: "🌧️" },
+  55: { icon: "🌧️" },
+  56: { icon: "🌧️" },
+  57: { icon: "🌧️" },
 
-  61: { text: "Небольшой дождь", icon: "🌦️", nightIcon: "🌧️" },
-  63: { text: "Дождь", icon: "🌧️" },
-  65: { text: "Сильный дождь", icon: "🌧️" },
-  66: { text: "Ледяной дождь", icon: "🌧️" },
-  67: { text: "Сильный ледяной дождь", icon: "🌧️" },
+  61: { icon: "🌦️", nightIcon: "🌧️" },
+  63: { icon: "🌧️" },
+  65: { icon: "🌧️" },
+  66: { icon: "🌧️" },
+  67: { icon: "🌧️" },
 
-  71: { text: "Небольшой снег", icon: "🌨️" },
-  73: { text: "Снег", icon: "❄️" },
-  75: { text: "Сильный снег", icon: "❄️" },
-  77: { text: "Снежная крупа", icon: "🌨️" },
+  71: { icon: "🌨️" },
+  73: { icon: "❄️" },
+  75: { icon: "❄️" },
+  77: { icon: "🌨️" },
 
-  80: { text: "Небольшой ливень", icon: "🌦️", nightIcon: "🌧️" },
-  81: { text: "Ливень", icon: "🌧️" },
-  82: { text: "Сильный ливень", icon: "🌧️" },
-  85: { text: "Небольшой снегопад", icon: "🌨️" },
-  86: { text: "Сильный снегопад", icon: "❄️" },
+  80: { icon: "🌦️", nightIcon: "🌧️" },
+  81: { icon: "🌧️" },
+  82: { icon: "🌧️" },
+  85: { icon: "🌨️" },
+  86: { icon: "❄️" },
 
-  95: { text: "Гроза", icon: "⛈️" },
-  96: { text: "Гроза с градом", icon: "⛈️" },
-  99: { text: "Сильная гроза с градом", icon: "⛈️" },
+  95: { icon: "⛈️" },
+  96: { icon: "⛈️" },
+  99: { icon: "⛈️" },
 };
 
 // export makes the function available to other files via import
-export function getWeatherInfo(
-  code: number,
-  isDay: boolean,
-): { text: string; icon: string } {
-  const info = WEATHER_CODES[code];
+export function getWeatherIcon(code: number, isDay: boolean): string {
+  const info = WEATHER_ICONS[code];
 
   // In case the server sends a code that is not in the table
-  if (!info) {
-    return { text: "Неизвестно", icon: "❓" };
-  }
+  if (!info) return "❓";
 
   // ?? means "if the left side is undefined, take the right side"
-  const icon = isDay ? info.icon : (info.nightIcon ?? info.icon);
-  return { text: info.text, icon };
+  return isDay ? info.icon : (info.nightIcon ?? info.icon);
 }

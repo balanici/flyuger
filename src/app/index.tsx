@@ -16,28 +16,27 @@ import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
 import { HourCard } from "../components/HourCard";
 import { Place, useCurrentLocation } from "../hooks/useCurrentLocation";
-import { loadLastCity } from "../storage/cities";
-import {
-  formatDayLabel,
-  formatHourLabel,
-  formatTemperature,
-  hPaToMmHg,
-} from "../utils/format";
+import { useI18n } from "../i18n/I18nProvider";
+import { LANGUAGES } from "../i18n/translations";
+import { loadLastCity, saveLastCity, translateIfNeeded } from "../storage/cities";
+import { formatDayLabel, formatHourLabel, formatTemperature } from "../utils/format";
 import { DEFAULT_BACKGROUND, getBackgroundColor } from "../utils/theme";
-import { getWeatherInfo } from "../utils/weatherCodes";
+import { getWeatherIcon } from "../utils/weatherCodes";
 
-// Fallback city when geolocation is unavailable
-// const DEFAULT_CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
-const DEFAULT_CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
+// Fallback city when geolocation is unavailable (its name comes from translations)
+// const DEFAULT_CITY = { latitude: 55.75, longitude: 37.62 }; // Moscow
+const DEFAULT_CITY = { latitude: 47.0056, longitude: 28.8575 }; // Chișinău
 
 // Route params that the search screen sends back.
-// Params always travel as strings (they are part of a URL like "/?name=Лондон&latitude=51.5"),
+// Params always travel as strings (they are part of a URL like "/?name=London&latitude=51.5"),
 // so we convert numbers ourselves.
 type IndexParams = {
   name?: string;
   latitude?: string;
   longitude?: string;
-  myLocation?: string; // "1" when the user picked "Моё местоположение" in search
+  id?: string; // geocoding id of the city
+  language?: string; // language of "name"
+  myLocation?: string; // "1" when the user picked "My location" in search
 };
 
 // Result of the last request: either a forecast or an error.
@@ -52,8 +51,10 @@ type StoredCity = { loaded: false } | { loaded: true; city: Place | null };
 export default function Index() {
   // Read params of this route. Empty on app start, filled after a pick in search.
   const params = useLocalSearchParams<IndexParams>();
+  // Current language, its texts and a function to switch it
+  const { t, language, setLanguage } = useI18n();
   // Our own hook: asks for permission and detects the current position (once, on startup)
-  const location = useCurrentLocation();
+  const location = useCurrentLocation(language);
 
   // The city shown last time (saved by the search screen), read once on startup
   const [stored, setStored] = useState<StoredCity>({ loaded: false });
@@ -76,6 +77,8 @@ export default function Index() {
       name: params.name ?? "",
       latitude: Number(params.latitude),
       longitude: Number(params.longitude),
+      id: params.id ? Number(params.id) : undefined,
+      language: params.language,
     };
   } else if (!wantsMyLocation && !stored.loaded) {
     // wait for storage
@@ -85,13 +88,56 @@ export default function Index() {
     place = location.place;
     isMyLocation = true;
   } else if (location.status === "unavailable") {
-    place = DEFAULT_CITY;
-    locationNote = location.reason;
+    // "..." copies all fields of the object. The name comes from translations,
+    // so it is always in the current language and needs no translating.
+    place = { name: t.defaultCity, ...DEFAULT_CITY, language };
+    locationNote = location.reason === "denied" ? t.locationDenied : t.locationFailed;
   }
 
-  // Plain numbers for the effect dependencies (an object would be "new" on every render)
+  // Plain values for the effect dependencies (an object would be "new" on every render)
   const latitude = place?.latitude;
   const longitude = place?.longitude;
+  const placeId = place?.id;
+  const placeName = place?.name;
+  const placeLanguage = place?.language;
+
+  // The city name may be in another language (picked before the language was switched).
+  // Then fetch its name in the current language. The result is remembered together with
+  // the place and language it belongs to, so it's ignored once those change.
+  const [translated, setTranslated] = useState<{ key: string; name: string } | null>(null);
+  const translationKey = `${latitude},${longitude},${language}`;
+
+  useEffect(() => {
+    if (
+      isMyLocation || // the location hook already names it in the current language
+      latitude === undefined ||
+      longitude === undefined ||
+      placeName === undefined ||
+      placeLanguage === language
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const current: Place = {
+      name: placeName,
+      latitude,
+      longitude,
+      id: placeId,
+      language: placeLanguage,
+    };
+    translateIfNeeded(current, language).then((result) => {
+      if (cancelled || result === current) return;
+      setTranslated({ key: translationKey, name: result.name });
+      // The city on screen is always the last picked one: save it with the new name
+      saveLastCity(result).catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMyLocation, latitude, longitude, placeId, placeName, placeLanguage, language, translationKey]);
+
+  const displayName =
+    translated?.key === translationKey ? translated.name : (place?.name ?? "");
 
   // Bumping this number forces a reload ("Retry" button and pull-to-refresh)
   const [reloadKey, setReloadKey] = useState(0);
@@ -163,10 +209,10 @@ export default function Index() {
   if (result.error !== undefined) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
-        <Text style={styles.description}>Не удалось загрузить погоду</Text>
+        <Text style={styles.description}>{t.loadFailed}</Text>
         <Text style={styles.feelsLike}>{result.error}</Text>
         <Pressable style={styles.retryButton} onPress={reload}>
-          <Text style={styles.retryText}>Повторить</Text>
+          <Text style={styles.retryText}>{t.retry}</Text>
         </Pressable>
       </SafeAreaView>
     );
@@ -175,7 +221,8 @@ export default function Index() {
   // Data is here: decode the weather code and render
   const forecast = result.forecast;
   const weather = forecast.current;
-  const info = getWeatherInfo(weather.weather_code, weather.is_day === 1);
+  const icon = getWeatherIcon(weather.weather_code, weather.is_day === 1);
+  const weatherText = t.weather[weather.weather_code] ?? t.unknownWeather;
   const backgroundColor = getBackgroundColor(weather.weather_code, weather.is_day === 1);
 
   // Top part of the screen: city, current weather, details.
@@ -186,44 +233,44 @@ export default function Index() {
       <Pressable onPress={() => router.push("/search")} hitSlop={8}>
         <Text style={styles.city}>
           {isMyLocation ? "📍 " : ""}
-          {place.name} 🔍
+          {displayName || t.myLocation} 🔍
         </Text>
       </Pressable>
       {locationNote && <Text style={styles.locationNote}>{locationNote}</Text>}
 
       <View style={styles.main}>
-        <Text style={styles.icon}>{info.icon}</Text>
+        <Text style={styles.icon}>{icon}</Text>
         <Text style={styles.temperature}>
           {formatTemperature(weather.temperature_2m)}
         </Text>
-        <Text style={styles.description}>{info.text}</Text>
+        <Text style={styles.description}>{weatherText}</Text>
         <Text style={styles.feelsLike}>
-          Ощущается как {formatTemperature(weather.apparent_temperature)}
+          {t.feelsLike(formatTemperature(weather.apparent_temperature))}
         </Text>
       </View>
 
       <View style={styles.details}>
         <View style={styles.detailItem}>
           <Text style={styles.detailValue}>
-            {Math.round(weather.wind_speed_10m)} м/с
+            {t.windValue(Math.round(weather.wind_speed_10m))}
           </Text>
-          <Text style={styles.detailLabel}>Ветер</Text>
+          <Text style={styles.detailLabel}>{t.wind}</Text>
         </View>
         <View style={styles.detailItem}>
           <Text style={styles.detailValue}>
-            {hPaToMmHg(weather.pressure_msl)} мм
+            {t.pressureValue(weather.pressure_msl)}
           </Text>
-          <Text style={styles.detailLabel}>Давление</Text>
+          <Text style={styles.detailLabel}>{t.pressure}</Text>
         </View>
         <View style={styles.detailItem}>
           <Text style={styles.detailValue}>
             {weather.relative_humidity_2m}%
           </Text>
-          <Text style={styles.detailLabel}>Влажность</Text>
+          <Text style={styles.detailLabel}>{t.humidity}</Text>
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>По часам</Text>
+      <Text style={styles.sectionTitle}>{t.hourly}</Text>
       {/* A horizontal list inside a vertical one is fine */}
       <FlatList
         horizontal // scroll left-right
@@ -231,7 +278,7 @@ export default function Index() {
         keyExtractor={(hour) => hour.time}
         renderItem={({ item, index }) => (
           <HourCard
-            label={formatHourLabel(item.time, index)}
+            label={formatHourLabel(item.time, index, t)}
             weatherCode={item.weatherCode}
             isDay={item.isDay}
             temperature={item.temperature}
@@ -242,7 +289,7 @@ export default function Index() {
         contentContainerStyle={styles.hourlyContent}
       />
 
-      <Text style={styles.sectionTitle}>Прогноз на 7 дней</Text>
+      <Text style={styles.sectionTitle}>{t.daily}</Text>
     </View>
   );
 
@@ -257,18 +304,35 @@ export default function Index() {
         // how to render one list item
         renderItem={({ item, index }) => (
           <DayCard
-            label={formatDayLabel(item.date, index)}
+            label={formatDayLabel(item.date, index, t)}
             weatherCode={item.weatherCode}
             tempMax={item.tempMax}
             tempMin={item.tempMin}
           />
         )}
         ListHeaderComponent={header}
-        // Below the list: data source. Open-Meteo's free license (CC BY 4.0) requires it.
         ListFooterComponent={
-          <Pressable onPress={() => Linking.openURL("https://open-meteo.com/")}>
-            <Text style={styles.attribution}>Данные о погоде: Open-Meteo.com</Text>
-          </Pressable>
+          <>
+            {/* Language switcher; the choice is saved and survives restarts */}
+            <View style={styles.languages}>
+              {LANGUAGES.map((lang) => (
+                <Pressable key={lang.code} onPress={() => setLanguage(lang.code)} hitSlop={8}>
+                  <Text
+                    style={[
+                      styles.language,
+                      lang.code === language && styles.languageActive,
+                    ]}
+                  >
+                    {lang.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {/* Data source. Open-Meteo's free license (CC BY 4.0) requires it. */}
+            <Pressable onPress={() => Linking.openURL("https://open-meteo.com/")}>
+              <Text style={styles.attribution}>{t.attribution}</Text>
+            </Pressable>
+          </>
         }
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
@@ -372,8 +436,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24, // and restore the padding at the start and end of the list
     gap: 8, // spacing between cards
   },
+  languages: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 20,
+    marginTop: 32,
+  },
+  language: {
+    fontSize: 14,
+    color: "rgba(255, 255, 255, 0.6)",
+  },
+  languageActive: {
+    color: "white",
+    fontWeight: "700",
+  },
   attribution: {
-    marginTop: 24,
+    marginTop: 16,
     fontSize: 12,
     color: "rgba(255, 255, 255, 0.6)",
     textAlign: "center",

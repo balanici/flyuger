@@ -1,10 +1,11 @@
 import { StyleSheet, Text, View } from "react-native";
 
+import { useI18n } from "../i18n/I18nProvider";
 import { formatTemperature } from "../utils/format";
-import { getWeatherInfo } from "../utils/weatherCodes";
+import { getWeatherIcon } from "../utils/weatherCodes";
 
 // Props are the component's "input parameters", like function arguments.
-// Usage: <DayCard label="Завтра" weatherCode={3} tempMax={2} tempMin={-5} />
+// Usage: <DayCard label="Tomorrow" weatherCode={3} tempMax={2} tempMin={-5} />
 type DayCardProps = {
   label: string;
   weatherCode: number;
@@ -14,16 +15,18 @@ type DayCardProps = {
 
 // One forecast row: day | icon and description | min / max
 export function DayCard({ label, weatherCode, tempMax, tempMin }: DayCardProps) {
+  const { t } = useI18n();
   // Daily forecast always uses the daytime icon
-  const info = getWeatherInfo(weatherCode, true);
+  const icon = getWeatherIcon(weatherCode, true);
+  const text = t.weather[weatherCode] ?? t.unknownWeather;
 
   return (
     <View style={styles.row}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.weather}>
-        <Text style={styles.icon}>{info.icon}</Text>
+        <Text style={styles.icon}>{icon}</Text>
         <Text style={styles.text} numberOfLines={1}>
-          {info.text}
+          {text}
         </Text>
       </View>
       <Text style={styles.tempMin}>{formatTemperature(tempMin)}</Text>

@@ -78,7 +78,7 @@ export async function fetchForecast(
   const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
   // fetch does not treat 4xx/5xx responses as errors, so we check ourselves
   if (!response.ok) {
-    throw new Error(`Сервер ответил ${response.status}`);
+    throw new Error(`HTTP ${response.status}`);
   }
   const data: ForecastResponse = await response.json();
 

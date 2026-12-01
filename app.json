@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Флюгер",
+    "name": "Flyuger",
     "slug": "flyuger",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -38,11 +38,33 @@
         {
           "locationWhenInUsePermission": "Флюгер использует ваше местоположение, чтобы показать погоду там, где вы находитесь."
         }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "android": [
+              "en",
+              "ru",
+              "ro"
+            ],
+            "ios": [
+              "en",
+              "ru",
+              "ro"
+            ]
+          }
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "locales": {
+      "ru": "./locales/ru.json",
+      "ro": "./locales/ro.json",
+      "en": "./locales/en.json"
     }
   }
 }

@@ -3,28 +3,41 @@ import { useEffect, useState } from "react";
 
 import { CitySearch } from "../components/CitySearch";
 import { Place } from "../hooks/useCurrentLocation";
+import { useI18n } from "../i18n/I18nProvider";
 import {
   addToHistory,
   loadHistory,
   removeFromHistory,
   saveLastCity,
+  translateHistory,
 } from "../storage/cities";
 
 // Search screen. The file name defines the route: src/app/search.tsx → "/search".
 export default function SearchScreen() {
+  const { language } = useI18n();
   const [history, setHistory] = useState<Place[]>([]);
 
-  // Read the history from storage when the screen opens
+  // When the screen opens: show the saved history right away, then bring names
+  // saved in another language to the current one (this needs the network)
   useEffect(() => {
-    loadHistory().then(setHistory);
-  }, []);
+    loadHistory()
+      .then((saved) => {
+        setHistory(saved);
+        return translateHistory(language);
+      })
+      .then(setHistory)
+      .catch(() => {});
+  }, [language]);
 
   function handleSelect(city: Place) {
-    // Keep only the fields we need (a City from search has extra ones like country)
+    // Keep only the fields we need (a City from search has extra ones like country).
+    // A city from search is named in the current language; a history entry knows its own.
     const place: Place = {
       name: city.name,
       latitude: city.latitude,
       longitude: city.longitude,
+      id: city.id,
+      language: city.language ?? language,
     };
 
     // Save in the background: we don't wait for it before closing the screen.
@@ -40,6 +53,9 @@ export default function SearchScreen() {
         name: place.name,
         latitude: String(place.latitude),
         longitude: String(place.longitude),
+        // optional params: undefined values are simply left out of the URL
+        id: place.id !== undefined ? String(place.id) : undefined,
+        language: place.language,
       },
     });
   }
@@ -56,7 +72,7 @@ export default function SearchScreen() {
       .catch(() => {});
   }
 
-  // "Отмена" simply goes back, like the system Back button
+  // "Cancel" simply goes back, like the system Back button
   return (
     <CitySearch
       history={history}
