@@ -10,7 +10,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 // Imports from our own modules. ".." goes one folder up (from app/ to src/)
+import { City } from "../api/geocoding";
 import { fetchForecast, Forecast } from "../api/openMeteo";
+import { CitySearch } from "../components/CitySearch";
 import { DayCard } from "../components/DayCard";
 import { HourCard } from "../components/HourCard";
 import {
@@ -21,38 +23,72 @@ import {
 } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
-// The city is hardcoded for now. Search comes in stage 6, geolocation in stage 8.
-// const CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
-const CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
+// City shown on startup. Geolocation comes in stage 8, remembering the last city in stage 9.
+// "Pick" takes only the listed fields from the City type.
+type SelectedCity = Pick<City, "name" | "latitude" | "longitude">;
+// const DEFAULT_CITY: SelectedCity = { name: "Москва", latitude: 55.75, longitude: 37.62 };
+const DEFAULT_CITY: SelectedCity = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
 
 export default function Index() {
   // useState is the component's "memory". When state changes, the screen re-renders.
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [city, setCity] = useState<SelectedCity>(DEFAULT_CITY);
+  const [searching, setSearching] = useState(false); // search screen is open
+  // Bumping this number forces a reload (used by the "Retry" button)
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Fetch and store the result. setState is only called in .then/.catch/.finally,
-  // i.e. after the server responds, not synchronously.
-  function loadForecast() {
-    fetchForecast(CITY.latitude, CITY.longitude)
+  // The effect re-runs whenever something in the dependency array changes:
+  // on first render, when a new city is picked, and on "Retry".
+  // setState is only called in .then/.catch/.finally, i.e. after the server responds.
+  useEffect(() => {
+    // If the city changes while a request is in flight, ignore the old response,
+    // otherwise a slow answer for the previous city could overwrite the new one
+    let cancelled = false;
+
+    fetchForecast(city.latitude, city.longitude)
       .then((data) => {
+        if (cancelled) return;
         setForecast(data);
         setError(null);
       })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
-  }
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  // useEffect with an empty array [] runs once, when the screen appears
-  useEffect(() => {
-    loadForecast();
-  }, []);
+    // Cleanup runs before the next effect run
+    return () => {
+      cancelled = true;
+    };
+  }, [city, reloadKey]);
 
   // "Retry" button: show the spinner again and reload
   function retry() {
     setLoading(true);
     setError(null);
-    loadForecast();
+    setReloadKey((k) => k + 1);
+  }
+
+  // A city was picked in search: close search and load its forecast
+  function handleSelectCity(selected: City) {
+    setSearching(false);
+    setLoading(true);
+    setCity(selected);
+  }
+
+  // Search is open: show it instead of the forecast.
+  // (In stage 7 search becomes a separate screen with navigation.)
+  if (searching) {
+    return (
+      <CitySearch
+        onSelect={handleSelectCity}
+        onCancel={() => setSearching(false)}
+      />
+    );
   }
 
   // Loading: show a spinner
@@ -85,7 +121,10 @@ export default function Index() {
   // It is plain JSX stored in a variable; we pass it to FlatList as the header.
   const header = (
     <View>
-      <Text style={styles.city}>{CITY.name}</Text>
+      {/* Tap the city name to open search */}
+      <Pressable onPress={() => setSearching(true)} hitSlop={8}>
+        <Text style={styles.city}>{city.name} 🔍</Text>
+      </Pressable>
 
       <View style={styles.main}>
         <Text style={styles.icon}>{info.icon}</Text>
