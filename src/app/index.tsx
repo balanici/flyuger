@@ -15,6 +15,7 @@ import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
 import { HourCard } from "../components/HourCard";
 import { Place, useCurrentLocation } from "../hooks/useCurrentLocation";
+import { loadLastCity } from "../storage/cities";
 import {
   formatDayLabel,
   formatHourLabel,
@@ -23,38 +24,50 @@ import {
 } from "../utils/format";
 import { getWeatherInfo } from "../utils/weatherCodes";
 
-// Fallback city when geolocation is unavailable. Remembering the last city comes in stage 9.
+// Fallback city when geolocation is unavailable
 // const DEFAULT_CITY = { name: "Москва", latitude: 55.75, longitude: 37.62 };
 const DEFAULT_CITY = { name: "Кишинёв", latitude: 47.0056, longitude: 28.8575 };
 
-// Route params that the search screen sends back. No params means "my location".
-// Params always travel as strings
-// (they are part of a URL like "/?name=Лондон&latitude=51.5"), so we convert numbers ourselves.
+// Route params that the search screen sends back.
+// Params always travel as strings (they are part of a URL like "/?name=Лондон&latitude=51.5"),
+// so we convert numbers ourselves.
 type IndexParams = {
   name?: string;
   latitude?: string;
   longitude?: string;
+  myLocation?: string; // "1" when the user picked "Моё местоположение" in search
 };
 
 // Result of the last request: either a forecast or an error.
-// "key" says which request it belongs to (see requestKey below).
+// "key" says which request it belongs to, "placeKey" which place (see below).
 type LoadResult =
-  | { key: string; forecast: Forecast; error?: undefined }
-  | { key: string; error: string; forecast?: undefined };
+  | { key: string; placeKey: string; forecast: Forecast; error?: undefined }
+  | { key: string; placeKey: string; error: string; forecast?: undefined };
+
+// What we know about the city saved in storage
+type StoredCity = { loaded: false } | { loaded: true; city: Place | null };
 
 export default function Index() {
-  // Read params of this route. Empty on first launch, filled after a city is picked in search.
+  // Read params of this route. Empty on app start, filled after a pick in search.
   const params = useLocalSearchParams<IndexParams>();
   // Our own hook: asks for permission and detects the current position (once, on startup)
   const location = useCurrentLocation();
 
+  // The city shown last time (saved by the search screen), read once on startup
+  const [stored, setStored] = useState<StoredCity>({ loaded: false });
+  useEffect(() => {
+    loadLastCity().then((city) => setStored({ loaded: true, city }));
+  }, []);
+
   // Decide which place to show:
-  // 1) a city picked in search → it;
-  // 2) otherwise my location → once it is detected;
-  // 3) location unavailable → the fallback city plus a short note why.
-  let place: Place | null = null; // null = still detecting the location
+  // 1) a city just picked in search → it;
+  // 2) app start → the city saved last time, if any;
+  // 3) otherwise my location → once it is detected;
+  // 4) location unavailable → the fallback city plus a short note why.
+  let place: Place | null = null; // null = not decided yet (still reading storage / detecting)
   let isMyLocation = false;
   let locationNote: string | null = null;
+  const wantsMyLocation = params.myLocation === "1";
 
   if (params.latitude && params.longitude) {
     place = {
@@ -62,6 +75,10 @@ export default function Index() {
       latitude: Number(params.latitude),
       longitude: Number(params.longitude),
     };
+  } else if (!wantsMyLocation && !stored.loaded) {
+    // wait for storage
+  } else if (!wantsMyLocation && stored.loaded && stored.city) {
+    place = stored.city;
   } else if (location.status === "ready") {
     place = location.place;
     isMyLocation = true;
@@ -74,48 +91,62 @@ export default function Index() {
   const latitude = place?.latitude;
   const longitude = place?.longitude;
 
-  // Bumping this number forces a reload (used by the "Retry" button)
+  // Bumping this number forces a reload ("Retry" button and pull-to-refresh)
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<LoadResult | null>(null);
 
-  // Each request is identified by city + reload counter.
-  // "Loading" is not stored separately: we are loading while the last result
-  // belongs to a different request. This is called "derived state".
-  const requestKey = place ? `${latitude},${longitude},${reloadKey}` : null;
+  // placeKey identifies the place, requestKey a concrete request (place + reload counter).
+  // Neither "loading" nor "refreshing" is stored separately; both are derived
+  // from which request the last result belongs to ("derived state").
+  const placeKey = place ? `${latitude},${longitude}` : null;
+  const requestKey = placeKey ? `${placeKey},${reloadKey}` : null;
 
   // The effect re-runs whenever something in the dependency array changes:
-  // on first render, when a new city arrives from search, and on "Retry".
+  // when the place becomes known or changes, and on every reload.
   // setState is only called after the server responds.
   useEffect(() => {
-    // If the city changes while a request is in flight, ignore the old response,
-    // otherwise a slow answer for the previous city could overwrite the new one
     // Nothing to load until we know the place
-    if (latitude === undefined || longitude === undefined || requestKey === null) return;
+    if (
+      latitude === undefined ||
+      longitude === undefined ||
+      placeKey === null ||
+      requestKey === null
+    ) {
+      return;
+    }
 
+    // If the place changes while a request is in flight, ignore the old response,
+    // otherwise a slow answer for the previous city could overwrite the new one
     let cancelled = false;
 
     fetchForecast(latitude, longitude)
       .then((forecast) => {
-        if (!cancelled) setResult({ key: requestKey, forecast });
+        if (!cancelled) setResult({ key: requestKey, placeKey, forecast });
       })
       .catch((e: Error) => {
-        if (!cancelled) setResult({ key: requestKey, error: e.message });
+        if (!cancelled) setResult({ key: requestKey, placeKey, error: e.message });
       });
 
     // Cleanup runs before the next effect run
     return () => {
       cancelled = true;
     };
-  }, [latitude, longitude, requestKey]);
+  }, [latitude, longitude, placeKey, requestKey]);
 
-  // "Retry" button: a new requestKey means "loading" again, and the effect re-runs
-  function retry() {
+  // "Retry" and pull-to-refresh: a new requestKey makes the effect load again
+  function reload() {
     setReloadKey((k) => k + 1);
   }
 
-  // Loading: show a spinner
+  // Full-screen spinner: no place yet, nothing loaded yet, data is for another place,
+  // or we are retrying after an error.
   // (written out instead of a separate variable so TypeScript knows "result" is not null below)
-  if (!place || !result || result.key !== requestKey) {
+  if (
+    !place ||
+    !result ||
+    result.placeKey !== placeKey ||
+    (result.error !== undefined && result.key !== requestKey)
+  ) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <ActivityIndicator size="large" color="white" />
@@ -123,13 +154,16 @@ export default function Index() {
     );
   }
 
+  // Same place, newer request in flight: keep showing the old data with a small spinner on top
+  const refreshing = result.key !== requestKey;
+
   // Error (no internet, server unavailable): message and a "Retry" button
   if (result.error !== undefined) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <Text style={styles.description}>Не удалось загрузить погоду</Text>
         <Text style={styles.feelsLike}>{result.error}</Text>
-        <Pressable style={styles.retryButton} onPress={retry}>
+        <Pressable style={styles.retryButton} onPress={reload}>
           <Text style={styles.retryText}>Повторить</Text>
         </Pressable>
       </SafeAreaView>
@@ -228,6 +262,10 @@ export default function Index() {
         ListHeaderComponent={header}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        // Pull-to-refresh: drag the list down to reload
+        refreshing={refreshing}
+        onRefresh={reload}
+        progressViewOffset={24}
       />
     </SafeAreaView>
   );

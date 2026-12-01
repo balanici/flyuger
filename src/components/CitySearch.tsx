@@ -11,9 +11,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { City, searchCities } from "../api/geocoding";
+import { Place } from "../hooks/useCurrentLocation";
 
 type CitySearchProps = {
-  onSelect: (city: City) => void; // called when the user taps a city
+  history: Place[]; // recently picked cities, newest first
+  // Called when the user taps a city (from search results or history).
+  // A City has more fields than a Place, but TypeScript accepts it: it has all Place fields.
+  onSelect: (city: Place) => void;
+  onRemoveFromHistory: (city: Place) => void;
   onCancel: () => void; // called when the user taps "Отмена"
   onSelectMyLocation: () => void; // called when the user taps "Моё местоположение"
 };
@@ -23,7 +28,13 @@ const MIN_QUERY_LENGTH = 2;
 // Debounce: wait this long after the last keystroke before sending a request
 const DEBOUNCE_MS = 400;
 
-export function CitySearch({ onSelect, onCancel, onSelectMyLocation }: CitySearchProps) {
+export function CitySearch({
+  history,
+  onSelect,
+  onRemoveFromHistory,
+  onCancel,
+  onSelectMyLocation,
+}: CitySearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<City[]>([]);
   const [loading, setLoading] = useState(false);
@@ -85,11 +96,33 @@ export function CitySearch({ onSelect, onCancel, onSelectMyLocation }: CitySearc
         </Pressable>
       </View>
 
-      {/* Until the user starts typing, offer to switch back to the current location */}
+      {/* Until the user starts typing: "my location" and the history of picked cities */}
       {tooShort && (
-        <Pressable style={styles.result} onPress={onSelectMyLocation}>
-          <Text style={styles.resultName}>📍 Моё местоположение</Text>
-        </Pressable>
+        <FlatList
+          data={history}
+          keyExtractor={(city) => `${city.latitude},${city.longitude}`}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <>
+              <Pressable style={styles.result} onPress={onSelectMyLocation}>
+                <Text style={styles.resultName}>📍 Моё местоположение</Text>
+              </Pressable>
+              {history.length > 0 && (
+                <Text style={styles.sectionTitle}>Недавние</Text>
+              )}
+            </>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.historyRow}>
+              <Pressable style={styles.historyCity} onPress={() => onSelect(item)}>
+                <Text style={styles.resultName}>{item.name}</Text>
+              </Pressable>
+              <Pressable onPress={() => onRemoveFromHistory(item)} hitSlop={12}>
+                <Text style={styles.remove}>✕</Text>
+              </Pressable>
+            </View>
+          )}
+        />
       )}
 
       {loading && <ActivityIndicator style={styles.spinner} color="white" />}
@@ -166,6 +199,30 @@ const styles = StyleSheet.create({
   resultName: {
     fontSize: 17,
     color: "white",
+  },
+  sectionTitle: {
+    marginTop: 24,
+    marginBottom: 4,
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: "rgba(255, 255, 255, 0.75)",
+  },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(255, 255, 255, 0.3)",
+  },
+  historyCity: {
+    flex: 1, // the whole row except the ✕ is tappable
+    paddingVertical: 14,
+  },
+  remove: {
+    paddingHorizontal: 4,
+    fontSize: 16,
+    color: "rgba(255, 255, 255, 0.6)",
   },
   resultRegion: {
     marginTop: 2,
