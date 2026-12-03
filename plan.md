@@ -141,7 +141,7 @@ Expo выбран потому, что с ним проще всего нача�
 
 Два варианта, попробуем оба:
 
-- [ ] **Вариант A — облачная сборка EAS:** аккаунт на expo.dev, `eas build -p android --profile preview` → получить `.apk`, скачать и установить на телефон
+- [x] **Вариант A — облачная сборка EAS:** аккаунт на expo.dev, `eas build -p android --profile preview` → получить `.apk`, скачать и установить на телефон
 - [x] **Вариант B — локальная сборка:** `npx expo prebuild` + Android SDK (уже есть в `~/Android/Sdk`) → `cd android && ./gradlew assembleRelease` → `adb install -r android/app/build/outputs/apk/release/app-release.apk` с телефоном по USB (режим разработчика + USB-отладка)
   - Linux: `adb devices` → `no permissions` → нужно udev-правило `/etc/udev/rules.d/51-android.rules` (Xiaomi vendor id `2717`), затем `udevadm control --reload-rules && udevadm trigger`
 - [x] Разобрать, чем отличаются debug и release сборки, что такое подпись (keystore)
@@ -175,7 +175,7 @@ Expo выбран потому, что с ним проще всего нача�
 - [ ] **Свой ключ подписи** (upload key) вместо debug: `keytool -genkeypair ...` или ключ, которым управляет EAS (`eas credentials`). Ключ и пароли хранить в надёжном месте **вне git**: без них нельзя выпускать обновления.
 - [ ] Сборка `.aab` (Android App Bundle) для Google Play: `./gradlew bundleRelease` или `eas build -p android --profile production`
 - [ ] Версии: `version` (видят пользователи, например 1.0.0) и `android.versionCode` (растёт с каждой загрузкой); в EAS можно `autoIncrement`
-- [ ] Проверить разрешения в манифесте: оставить только нужные (интернет, геолокация)
+- [x] Проверить разрешения в манифесте: оставить только нужные (интернет, приблизительная геолокация) — `android.blockedPermissions` в app.json
 - [ ] **Политика конфиденциальности** (обязательна, потому что используется геолокация): простая страница (GitHub Pages) на ru/en/ro. Что собираем: координаты уходят в Open-Meteo для прогноза, на сервер приложения ничего не отправляется (сервера нет), город и история хранятся только на телефоне.
 - [ ] Ссылка на политику внутри приложения (в футере рядом с атрибуцией)
 - [ ] Материалы для страницы приложения:
