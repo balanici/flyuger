@@ -19,7 +19,6 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.flyuger.app",
-      "versionCode": 1,
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.READ_EXTERNAL_STORAGE",
