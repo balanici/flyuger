@@ -27,6 +27,7 @@ export type HourForecast = {
   temperature: number;
   weatherCode: number;
   isDay: boolean;
+  precipitationProbability: number; // chance of precipitation, %
 };
 
 export type Forecast = {
@@ -51,6 +52,8 @@ type HourlyResponse = {
   temperature_2m: number[];
   weather_code: number[];
   is_day: number[];
+  // null when the forecast model has no value for that hour
+  precipitation_probability: (number | null)[];
 };
 
 type ForecastResponse = {
@@ -68,7 +71,7 @@ export async function fetchForecast(
     longitude: String(longitude),
     current:
       "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,pressure_msl",
-    hourly: "temperature_2m,weather_code,is_day",
+    hourly: "temperature_2m,weather_code,is_day,precipitation_probability",
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
     forecast_days: "7",
     wind_speed_unit: "ms", // km/h by default, m/s is more familiar to us
@@ -104,6 +107,8 @@ export async function fetchForecast(
       temperature: data.hourly.temperature_2m[startIndex + i],
       weatherCode: data.hourly.weather_code[startIndex + i],
       isDay: data.hourly.is_day[startIndex + i] === 1,
+      // ?? replaces null (and undefined) with 0
+      precipitationProbability: data.hourly.precipitation_probability[startIndex + i] ?? 0,
     }));
 
   return { current: data.current, hourly, daily };

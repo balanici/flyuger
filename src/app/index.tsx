@@ -14,12 +14,12 @@ import { router, useLocalSearchParams } from "expo-router";
 // Imports from our own modules. ".." goes one folder up (from app/ to src/)
 import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
-import { HourCard } from "../components/HourCard";
+import { HourlyChart } from "../components/HourlyChart";
 import { Place, useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGES } from "../i18n/translations";
 import { loadLastCity, saveLastCity, translateIfNeeded } from "../storage/cities";
-import { formatDayLabel, formatHourLabel, formatTemperature } from "../utils/format";
+import { formatDayLabel, formatTemperature } from "../utils/format";
 import { DEFAULT_BACKGROUND, getBackgroundColor } from "../utils/theme";
 import { getWeatherIcon } from "../utils/weatherCodes";
 
@@ -271,23 +271,8 @@ export default function Index() {
       </View>
 
       <Text style={styles.sectionTitle}>{t.hourly}</Text>
-      {/* A horizontal list inside a vertical one is fine */}
-      <FlatList
-        horizontal // scroll left-right
-        data={forecast.hourly}
-        keyExtractor={(hour) => hour.time}
-        renderItem={({ item, index }) => (
-          <HourCard
-            label={formatHourLabel(item.time, index, t)}
-            weatherCode={item.weatherCode}
-            isDay={item.isDay}
-            temperature={item.temperature}
-          />
-        )}
-        showsHorizontalScrollIndicator={false}
-        style={styles.hourlyList}
-        contentContainerStyle={styles.hourlyContent}
-      />
+      {/* Temperature curve + chance of precipitation, scrolls horizontally */}
+      <HourlyChart hours={forecast.hourly} />
 
       <Text style={styles.sectionTitle}>{t.daily}</Text>
     </View>
@@ -426,15 +411,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: "uppercase",
     color: "rgba(255, 255, 255, 0.75)",
-  },
-  hourlyList: {
-    // Negative margin pulls the list out past the screen padding
-    // so the cards scroll to the very edge instead of being clipped
-    marginHorizontal: -24,
-  },
-  hourlyContent: {
-    paddingHorizontal: 24, // and restore the padding at the start and end of the list
-    gap: 8, // spacing between cards
   },
   languages: {
     flexDirection: "row",
