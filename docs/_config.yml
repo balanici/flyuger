@@ -1,0 +1,4 @@
+# GitHub Pages (Jekyll) settings for the project site
+title: Flyuger
+description: A simple weather forecast app for Android
+theme: jekyll-theme-minimal

@@ -27,6 +27,10 @@ import { getWeatherIcon } from "../utils/weatherCodes";
 // const DEFAULT_CITY = { latitude: 55.75, longitude: 37.62 }; // Moscow
 const DEFAULT_CITY = { latitude: 47.0056, longitude: 28.8575 }; // Chișinău
 
+// Privacy policy page (docs/privacy.md, published with GitHub Pages).
+// The "#ru" / "#en" / "#ro" anchor opens the section in the current language.
+const PRIVACY_POLICY_URL = "https://balanici.github.io/flyuger/privacy.html";
+
 // Route params that the search screen sends back.
 // Params always travel as strings (they are part of a URL like "/?name=London&latitude=51.5"),
 // so we convert numbers ourselves.
@@ -316,6 +320,9 @@ export default function Index() {
             {/* Data source. Open-Meteo's free license (CC BY 4.0) requires it. */}
             <Pressable onPress={() => Linking.openURL("https://open-meteo.com/")}>
               <Text style={styles.attribution}>{t.attribution}</Text>
+            </Pressable>
+            <Pressable onPress={() => Linking.openURL(`${PRIVACY_POLICY_URL}#${language}`)}>
+              <Text style={styles.attribution}>{t.privacyPolicy}</Text>
             </Pressable>
           </>
         }

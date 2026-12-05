@@ -24,6 +24,7 @@ const ru = {
   loadFailed: "Не удалось загрузить погоду",
   retry: "Повторить",
   attribution: "Данные о погоде: Open-Meteo.com",
+  privacyPolicy: "Политика конфиденциальности",
   defaultCity: "Кишинёв",
 
   // Location
@@ -95,6 +96,7 @@ const en: Translations = {
   loadFailed: "Couldn't load the weather",
   retry: "Retry",
   attribution: "Weather data: Open-Meteo.com",
+  privacyPolicy: "Privacy policy",
   defaultCity: "Chișinău",
 
   myLocation: "My location",
@@ -159,6 +161,7 @@ const ro: Translations = {
   loadFailed: "Nu s-a putut încărca vremea",
   retry: "Reîncearcă",
   attribution: "Date meteo: Open-Meteo.com",
+  privacyPolicy: "Politica de confidențialitate",
   defaultCity: "Chișinău",
 
   myLocation: "Locația mea",
