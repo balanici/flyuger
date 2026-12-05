@@ -2,7 +2,6 @@
 import sys
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1]
 S = 4  # supersampling factor for smooth edges
 N = 1024
 BG_TOP = (77, 150, 214)
@@ -54,16 +53,21 @@ def fit_center(img, box):
     return out
 
 
-# 440 px square inside a 1024 canvas keeps the whole vane inside the round launcher mask
-vane = fit_center(draw_vane(), 440)
-bg = gradient()
+def main(out):
+    # 440 px square inside a 1024 canvas keeps the whole vane inside the round launcher mask
+    vane = fit_center(draw_vane(), 440)
+    bg = gradient()
 
-icon = bg.copy()
-icon.alpha_composite(vane)
-icon.save(f"{OUT}/icon.png")
+    icon = bg.copy()
+    icon.alpha_composite(vane)
+    icon.save(f"{out}/icon.png")
 
-vane.save(f"{OUT}/android-icon-foreground.png")
-vane.save(f"{OUT}/android-icon-monochrome.png")
-bg.save(f"{OUT}/android-icon-background.png")
-vane.save(f"{OUT}/splash-icon.png")
-icon.resize((48, 48), Image.LANCZOS).save(f"{OUT}/favicon.png")
+    vane.save(f"{out}/android-icon-foreground.png")
+    vane.save(f"{out}/android-icon-monochrome.png")
+    bg.save(f"{out}/android-icon-background.png")
+    vane.save(f"{out}/splash-icon.png")
+    icon.resize((48, 48), Image.LANCZOS).save(f"{out}/favicon.png")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
