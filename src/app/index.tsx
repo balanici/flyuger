@@ -423,7 +423,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     gap: 20,
-    marginTop: 32,
+    marginTop: 24,
+    paddingBottom: 16,
+    borderBottomColor: "rgba(255, 255, 255, 0.15)",
+    borderBottomWidth: 1,
   },
   language: {
     fontSize: 14,
