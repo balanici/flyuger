@@ -22,7 +22,9 @@ export function DayCard({ label, weatherCode, tempMax, tempMin }: DayCardProps) 
 
   return (
     <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label} numberOfLines={1}>
+        {label}
+      </Text>
       <View style={styles.weather}>
         <Text style={styles.icon}>{icon}</Text>
         <Text style={styles.text} numberOfLines={1}>
@@ -45,7 +47,8 @@ const styles = StyleSheet.create({
     borderBottomColor: "rgba(255, 255, 255, 0.3)",
   },
   label: {
-    width: 90, // fixed width so the icons line up in a column
+    // fixed width so the icons line up in a column; fits "Thu, Dec 10" and "Sâm, 12 dec"
+    width: 104,
     fontSize: 16,
     color: "white",
   },

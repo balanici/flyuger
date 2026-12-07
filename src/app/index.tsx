@@ -253,21 +253,23 @@ export default function Index() {
         </Text>
       </View>
 
+      {/* numberOfLines + adjustsFontSizeToFit: a long value ("780 mmHg") shrinks a little
+          instead of wrapping to a second line */}
       <View style={styles.details}>
         <View style={styles.detailItem}>
-          <Text style={styles.detailValue}>
+          <Text style={styles.detailValue} numberOfLines={1} adjustsFontSizeToFit>
             {t.windValue(Math.round(weather.wind_speed_10m))}
           </Text>
           <Text style={styles.detailLabel}>{t.wind}</Text>
         </View>
         <View style={styles.detailItem}>
-          <Text style={styles.detailValue}>
+          <Text style={styles.detailValue} numberOfLines={1} adjustsFontSizeToFit>
             {t.pressureValue(weather.pressure_msl)}
           </Text>
           <Text style={styles.detailLabel}>{t.pressure}</Text>
         </View>
         <View style={styles.detailItem}>
-          <Text style={styles.detailValue}>
+          <Text style={styles.detailValue} numberOfLines={1} adjustsFontSizeToFit>
             {weather.relative_humidity_2m}%
           </Text>
           <Text style={styles.detailLabel}>{t.humidity}</Text>
