@@ -17,3 +17,11 @@ export function getBackgroundColor(code: number, isDay: boolean): string {
   }
   return "#4A6378"; // drizzle, rain, showers: dark slate
 }
+
+// Wind from this speed (m/s) is highlighted: it is already hard to hold an umbrella
+const STRONG_WIND = 10;
+
+// Color of the wind arrow and speed: yellow for strong wind
+export function getWindColor(speed: number): string {
+  return speed >= STRONG_WIND ? "#FFD166" : "rgba(255, 255, 255, 0.75)";
+}

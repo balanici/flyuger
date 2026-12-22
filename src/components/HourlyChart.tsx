@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } 
 import { HourForecast } from "../api/openMeteo";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatHourLabel, formatTemperature } from "../utils/format";
+import { getWindColor } from "../utils/theme";
 import { getWeatherIcon } from "../utils/weatherCodes";
 import { WindArrow } from "./WindArrow";
 
@@ -18,10 +19,6 @@ const CHART_BOTTOM = 10; // room below the lowest point for the dot
 // Precipitation bars
 const BAR_AREA_HEIGHT = 28;
 const BAR_WIDTH = 20;
-
-// From this speed (m/s) the wind is highlighted: it is already hard to hold an umbrella
-const STRONG_WIND = 10;
-const STRONG_WIND_COLOR = "#FFD166";
 
 type HourlyChartProps = {
   hours: HourForecast[];
@@ -155,7 +152,7 @@ export function HourlyChart({ hours }: HourlyChartProps) {
         {/* Wind: arrow shows where it blows, number is the speed */}
         <View style={styles.row}>
           {hours.map((h) => {
-            const color = h.windSpeed >= STRONG_WIND ? STRONG_WIND_COLOR : "rgba(255, 255, 255, 0.75)";
+            const color = getWindColor(h.windSpeed);
             return (
               <View key={h.time} style={[styles.column, styles.wind]}>
                 <WindArrow direction={h.windDirection} color={color} />

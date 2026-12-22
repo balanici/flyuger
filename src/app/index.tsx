@@ -190,6 +190,16 @@ export default function Index() {
     setReloadKey((k) => k + 1);
   }
 
+  // Which day of the 7-day list is expanded (its date), null = all collapsed.
+  // The state lives here, in the parent, not in each DayCard: that way opening one day
+  // closes the other ("lifting state up").
+  const [expandedDate, setExpandedDate] = useState<string | null>(null);
+
+  // The opening animation itself is inside DayCard
+  function toggleDay(date: string) {
+    setExpandedDate((current) => (current === date ? null : date));
+  }
+
   // Full-screen spinner: no place yet, nothing loaded yet, data is for another place,
   // or we are retrying after an error.
   // (written out instead of a separate variable so TypeScript knows "result" is not null below)
@@ -292,6 +302,9 @@ export default function Index() {
       <FlatList
         data={forecast.daily} // data array
         keyExtractor={(day) => day.date} // unique key for each row
+        // FlatList skips re-rendering rows when "data" stays the same;
+        // extraData tells it that rows also depend on this value
+        extraData={expandedDate}
         // how to render one list item
         renderItem={({ item, index }) => (
           <DayCard
@@ -299,6 +312,9 @@ export default function Index() {
             weatherCode={item.weatherCode}
             tempMax={item.tempMax}
             tempMin={item.tempMin}
+            slots={item.slots}
+            expanded={item.date === expandedDate}
+            onPress={() => toggleDay(item.date)}
           />
         )}
         ListHeaderComponent={header}

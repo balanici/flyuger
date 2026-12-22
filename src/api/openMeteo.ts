@@ -13,12 +13,23 @@ export type CurrentWeather = {
   pressure_msl: number; // mean sea level pressure, hPa
 };
 
+// One column of an expanded day: the weather at a given hour
+export type DaySlot = {
+  time: string; // "2026-12-01T04:00"
+  temperature: number;
+  weatherCode: number;
+  isDay: boolean;
+  windSpeed: number; // m/s
+  windDirection: number; // degrees, where the wind blows FROM
+};
+
 // Daily forecast in a convenient shape (one record = one day)
 export type DayForecast = {
   date: string; // "2026-12-01"
   weatherCode: number;
   tempMax: number;
   tempMin: number;
+  slots: DaySlot[]; // every 4 hours from 00:00 to midnight of the next day (7 columns)
 };
 
 // Hourly forecast
@@ -35,8 +46,13 @@ export type HourForecast = {
 export type Forecast = {
   current: CurrentWeather;
   hourly: HourForecast[]; // next 24 hours, starting from the current one
-  daily: DayForecast[];
+  daily: DayForecast[]; // DAYS_SHOWN days
 };
+
+// The list shows 7 days, but we request one more: the last column of the 7th day
+// is midnight of the 8th day.
+const DAYS_SHOWN = 7;
+const SLOT_HOURS = ["00", "04", "08", "12", "16", "20"]; // + "00" of the next day
 
 // This is how the "daily" block looks in the server response: not a list of days,
 // but separate arrays where the i-th element of each array belongs to the i-th day.
@@ -78,7 +94,7 @@ export async function fetchForecast(
     hourly:
       "temperature_2m,weather_code,is_day,precipitation_probability,wind_speed_10m,wind_direction_10m",
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
-    forecast_days: "7",
+    forecast_days: String(DAYS_SHOWN + 1),
     wind_speed_unit: "ms", // km/h by default, m/s is more familiar to us
     timezone: "auto", // dates and times in the city's time zone
   });
@@ -90,14 +106,43 @@ export async function fetchForecast(
   }
   const data: ForecastResponse = await response.json();
 
+  // Hourly values for a given time, e.g. "2026-12-01T04:00".
+  // A Map works like a dictionary: time → index in the hourly arrays. Looking up by time
+  // (instead of "day × 24 + hour") is safe on days with a clock change, which have 23 or 25 hours.
+  const hourIndex = new Map(data.hourly.time.map((time, i) => [time, i]));
+  function slotAt(time: string): DaySlot[] {
+    const i = hourIndex.get(time);
+    if (i === undefined) return []; // no such hour in the response: skip the column
+    return [
+      {
+        time,
+        temperature: data.hourly.temperature_2m[i],
+        weatherCode: data.hourly.weather_code[i],
+        isDay: data.hourly.is_day[i] === 1,
+        windSpeed: data.hourly.wind_speed_10m[i],
+        windDirection: data.hourly.wind_direction_10m[i],
+      },
+    ];
+  }
+
   // "Transpose" the parallel arrays into a list of day objects.
   // map walks over the dates array and builds an object for each date (with index i).
-  const daily = data.daily.time.map((date, i) => ({
-    date,
-    weatherCode: data.daily.weather_code[i],
-    tempMax: data.daily.temperature_2m_max[i],
-    tempMin: data.daily.temperature_2m_min[i],
-  }));
+  const daily = data.daily.time.slice(0, DAYS_SHOWN).map((date, i) => {
+    const nextDate = data.daily.time[i + 1]; // exists: we requested one extra day
+    // flatMap: like map, but each call returns an array and they are glued together,
+    // so a missing hour (empty array) simply disappears
+    const slots = [
+      ...SLOT_HOURS.flatMap((hour) => slotAt(`${date}T${hour}:00`)),
+      ...slotAt(`${nextDate}T00:00`),
+    ];
+    return {
+      date,
+      weatherCode: data.daily.weather_code[i],
+      tempMax: data.daily.temperature_2m_max[i],
+      tempMin: data.daily.temperature_2m_min[i],
+      slots,
+    };
+  });
 
   // Hours start at midnight, but we need them from the current hour.
   // Find the first hour later than the current time and take the one before it: that is "now".
