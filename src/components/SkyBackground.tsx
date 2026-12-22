@@ -1,5 +1,11 @@
-import { StyleSheet } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { StyleSheet, View } from "react-native";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
 
 import { Sky, SKY_GRADIENTS } from "../utils/theme";
 
@@ -29,31 +35,36 @@ function makeStars(count: number): Star[] {
 const STARS = makeStars(60);
 
 // Full-screen gradient behind the content of the main screen.
-// absoluteFill stretches it over the whole parent, including the areas under the status bar
-// and the navigation bar, so they get the same colors.
+// absoluteFill stretches the wrapping View over the whole parent, including the areas under
+// the status bar and the navigation bar, so they get the same colors.
+// Why a wrapper: the parent (SafeAreaView) has padding for those bars, and a "100%" height
+// set directly on the Svg is counted without that padding: the gradient ended above the
+// navigation bar. Inside a View without padding, 100% really means the whole screen.
 export function SkyBackground({ sky }: SkyBackgroundProps) {
   const [top, middle, bottom] = SKY_GRADIENTS[sky];
   return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs>
-        <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={top} />
-          <Stop offset="0.5" stopColor={middle} />
-          <Stop offset="1" stopColor={bottom} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#sky)" />
-      {sky === "clearNight" &&
-        STARS.map((star, i) => (
-          <Circle
-            key={i} // the list never changes, so the index is a fine key
-            cx={`${star.x}%`}
-            cy={`${star.y}%`}
-            r={star.r}
-            fill="white"
-            opacity={star.opacity}
-          />
-        ))}
-    </Svg>
+    <View style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={top} />
+            <Stop offset="0.5" stopColor={middle} />
+            <Stop offset="1" stopColor={bottom} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#sky)" />
+        {sky === "clearNight" &&
+          STARS.map((star, i) => (
+            <Circle
+              key={i} // the list never changes, so the index is a fine key
+              cx={`${star.x}%`}
+              cy={`${star.y}%`}
+              r={star.r}
+              fill="white"
+              opacity={star.opacity}
+            />
+          ))}
+      </Svg>
+    </View>
   );
 }

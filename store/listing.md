@@ -41,7 +41,7 @@ full description ≤ 4000 characters. Graphics are in `graphics/`
 
 Данные о погоде: Open-Meteo.com (CC BY 4.0).
 
-**Release notes (1.1.0):**
+**Release notes (1.1.0, 1.1.1):**
 • Ветер в прогнозе по часам: направление и скорость
 • Нажмите на день в прогнозе на 7 дней — откроется погода каждые 4 часа
 • Новый фон: меняется по погоде и времени суток, с рассветом, закатом и звёздами
@@ -79,7 +79,7 @@ Privacy: no ads, analytics or trackers. Your city and search history stay on you
 
 Weather data: Open-Meteo.com (CC BY 4.0).
 
-**Release notes (1.1.0):**
+**Release notes (1.1.0, 1.1.1):**
 • Hourly forecast now shows wind direction and speed
 • Tap a day in the 7-day forecast to see the weather every 4 hours
 • New background that follows the weather and time of day, with sunrise, sunset and stars
@@ -117,7 +117,7 @@ Confidențialitate: fără reclame, analiză statistică sau urmărire. Orașul 
 
 Date meteo: Open-Meteo.com (CC BY 4.0).
 
-**Release notes (1.1.0):**
+**Release notes (1.1.0, 1.1.1):**
 • Prognoza pe ore arată acum direcția și viteza vântului
 • Atingeți o zi din prognoza pe 7 zile pentru a vedea vremea la fiecare 4 ore
 • Fundal nou, după vreme și ora din zi, cu răsărit, apus și stele
