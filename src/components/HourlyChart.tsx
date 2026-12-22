@@ -5,6 +5,7 @@ import { HourForecast } from "../api/openMeteo";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatHourLabel, formatTemperature } from "../utils/format";
 import { getWeatherIcon } from "../utils/weatherCodes";
+import { WindArrow } from "./WindArrow";
 
 // Every hour gets a column of the same width; the whole chart scrolls horizontally
 const COLUMN_WIDTH = 56;
@@ -17,6 +18,10 @@ const CHART_BOTTOM = 10; // room below the lowest point for the dot
 // Precipitation bars
 const BAR_AREA_HEIGHT = 28;
 const BAR_WIDTH = 20;
+
+// From this speed (m/s) the wind is highlighted: it is already hard to hold an umbrella
+const STRONG_WIND = 10;
+const STRONG_WIND_COLOR = "#FFD166";
 
 type HourlyChartProps = {
   hours: HourForecast[];
@@ -41,7 +46,7 @@ function smoothPath(points: Point[]): string {
 }
 
 // Hourly forecast: time and icon on top, temperature curve in the middle,
-// chance of precipitation as bars at the bottom.
+// chance of precipitation as bars, and wind (arrow + speed) at the bottom.
 export function HourlyChart({ hours }: HourlyChartProps) {
   const { t } = useI18n();
   const width = hours.length * COLUMN_WIDTH;
@@ -146,6 +151,19 @@ export function HourlyChart({ hours }: HourlyChartProps) {
             </Text>
           ))}
         </View>
+
+        {/* Wind: arrow shows where it blows, number is the speed */}
+        <View style={styles.row}>
+          {hours.map((h) => {
+            const color = h.windSpeed >= STRONG_WIND ? STRONG_WIND_COLOR : "rgba(255, 255, 255, 0.75)";
+            return (
+              <View key={h.time} style={[styles.column, styles.wind]}>
+                <WindArrow direction={h.windDirection} color={color} />
+                <Text style={[styles.windSpeed, { color }]}>{t.windValue(Math.round(h.windSpeed))}</Text>
+              </View>
+            );
+          })}
+        </View>
       </View>
     </ScrollView>
   );
@@ -182,5 +200,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 11,
     color: "#9FD3FF",
+  },
+  wind: {
+    alignItems: "center",
+    marginTop: 8,
+  },
+  windSpeed: {
+    marginTop: 2,
+    fontSize: 11,
   },
 });
