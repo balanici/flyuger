@@ -15,12 +15,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { fetchForecast, Forecast } from "../api/openMeteo";
 import { DayCard } from "../components/DayCard";
 import { HourlyChart } from "../components/HourlyChart";
+import { SkyBackground } from "../components/SkyBackground";
 import { Place, useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGES } from "../i18n/translations";
 import { loadLastCity, saveLastCity, translateIfNeeded } from "../storage/cities";
 import { formatDayLabel, formatTemperature } from "../utils/format";
-import { DEFAULT_BACKGROUND, getBackgroundColor } from "../utils/theme";
+import { DEFAULT_BACKGROUND, getSky } from "../utils/theme";
 import { getWeatherIcon } from "../utils/weatherCodes";
 
 // Fallback city when geolocation is unavailable (its name comes from translations)
@@ -237,7 +238,14 @@ export default function Index() {
   const weather = forecast.current;
   const icon = getWeatherIcon(weather.weather_code, weather.is_day === 1);
   const weatherText = t.weather[weather.weather_code] ?? t.unknownWeather;
-  const backgroundColor = getBackgroundColor(weather.weather_code, weather.is_day === 1);
+  const today = forecast.daily[0];
+  const sky = getSky({
+    code: weather.weather_code,
+    isDay: weather.is_day === 1,
+    time: weather.time,
+    sunrise: today.sunrise,
+    sunset: today.sunset,
+  });
 
   // Top part of the screen: city, current weather, details.
   // It is plain JSX stored in a variable; we pass it to FlatList as the header.
@@ -297,8 +305,9 @@ export default function Index() {
   // FlatList is a scrollable list. The whole screen scrolls now:
   // the header with current weather on top, daily rows below.
   return (
-    // An array of styles is merged left to right: the dynamic color overrides the default one
-    <SafeAreaView style={[styles.screen, { backgroundColor }]}>
+    <SafeAreaView style={styles.screen}>
+      {/* Drawn first, so it stays behind the list */}
+      <SkyBackground sky={sky} />
       <FlatList
         data={forecast.daily} // data array
         keyExtractor={(day) => day.date} // unique key for each row

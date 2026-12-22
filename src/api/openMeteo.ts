@@ -29,6 +29,8 @@ export type DayForecast = {
   weatherCode: number;
   tempMax: number;
   tempMin: number;
+  sunrise: string; // "2026-12-01T07:52", local time of the city
+  sunset: string;
   slots: DaySlot[]; // every 4 hours from 00:00 to midnight of the next day (7 columns)
 };
 
@@ -61,6 +63,8 @@ type DailyResponse = {
   weather_code: number[];
   temperature_2m_max: number[];
   temperature_2m_min: number[];
+  sunrise: string[];
+  sunset: string[];
 };
 
 // The "hourly" block works the same way: parallel arrays, one element per hour.
@@ -93,7 +97,7 @@ export async function fetchForecast(
       "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,pressure_msl",
     hourly:
       "temperature_2m,weather_code,is_day,precipitation_probability,wind_speed_10m,wind_direction_10m",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset",
     forecast_days: String(DAYS_SHOWN + 1),
     wind_speed_unit: "ms", // km/h by default, m/s is more familiar to us
     timezone: "auto", // dates and times in the city's time zone
@@ -140,6 +144,8 @@ export async function fetchForecast(
       weatherCode: data.daily.weather_code[i],
       tempMax: data.daily.temperature_2m_max[i],
       tempMin: data.daily.temperature_2m_min[i],
+      sunrise: data.daily.sunrise[i],
+      sunset: data.daily.sunset[i],
       slots,
     };
   });
